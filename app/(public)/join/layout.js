@@ -3,9 +3,9 @@ export const metadata = {
   description: 'Apply to volunteer with Mathematics Initiatives in Nepal as an ambassador or school representative, and help make mathematics accessible to every student in Nepal.',
   keywords: ['Join MIN Nepal', 'Math Volunteer Nepal', 'Mathematics Initiatives Nepal Apply', 'Math Club Nepal Join', 'STEM Volunteer Nepal'],
   openGraph: {
-    title: 'Join MIN | Mathematics Initiatives in Nepal',
-    description: 'Apply to volunteer with MIN as an ambassador or school representative, and help make mathematics accessible to every student in Nepal.',
-    images: [{ url: '/images/og-default.png', width: 1200, height: 630, alt: 'Join MIN — Mathematics Initiatives in Nepal' }],
+    title: 'Join MIN Nepal | Mathematics Initiatives in Nepal',
+    url: '/join',
+    description: 'Apply to volunteer with MIN Nepal as an ambassador or school representative, and help make mathematics accessible to every student in Nepal.',
   },
   alternates: { canonical: '/join' },
 }

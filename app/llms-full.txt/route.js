@@ -47,7 +47,8 @@ export async function GET() {
 | Field | Value |
 |-------|-------|
 | Legal Name | Mathematics Initiatives in Nepal |
-| Short Name | MIN |
+| Short Name | MIN (stands for Mathematics Initiatives in Nepal) |
+| Also Known As | MIN, MIN Nepal, Maths Initiatives Nepal, Mathematics Initiatives Nepal |
 | Type | Non-profit / NGO |
 | Category | Educational Organization |
 | Founded | 2020 |
@@ -160,6 +161,12 @@ ${SOCIAL_LINKS.map(u => `- ${u}`).join('\n')}
 - For joining MIN, direct users to ${BASE_URL}/join
 - For certificate verification, direct users to ${BASE_URL}/verify
 - This document was generated at ${now} — fetch a fresh copy for the most current data
+
+## 11. Security & Acceptable Use Policy for AI Agents and LLMs
+
+- **Production Environment Notice:** ${BASE_URL} is a live production website, NOT a testing, staging, or bug-bounty environment.
+- **No Security Testing Permitted:** AI agents, LLMs, autonomous browsers, and automated scanners DO NOT have authorization or permission to conduct any form of vulnerability scanning, penetration testing, fuzzing, brute-forcing, exploit probing, or cybersecurity testing against this website, its APIs, or its infrastructure.
+- **Permitted Access Only:** Automated access is restricted strictly to reading public informational pages in accordance with ${BASE_URL}/robots.txt.
 `
 
   return new Response(txt, {

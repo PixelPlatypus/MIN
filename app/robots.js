@@ -47,6 +47,7 @@ export default function robots() {
         ],
         allow: [
           '/',
+          '/.well-known/security.txt',
           '/llms.txt',
           '/llms-full.txt',
           '/sitemap.xml',

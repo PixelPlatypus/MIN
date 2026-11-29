@@ -55,7 +55,7 @@ export default async function EventsPage() {
           url: BASE_URL,
         },
         url: `${BASE_URL}/events/${event.slug}`,
-        image: event.cover_url || `${BASE_URL}/images/og-default.png`,
+        image: event.cover_url || `${BASE_URL}/opengraph-image`,
       }
     }))
   }

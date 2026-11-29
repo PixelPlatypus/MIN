@@ -3,11 +3,11 @@ import { SITE_URL } from '@/lib/site'
 export const metadata = {
   title: 'Contact & Inquiries',
   description: 'Get in touch with Mathematics Initiatives in Nepal (MIN) for academic collaborations, partnership proposals, Olympiad inquiries, or general questions.',
-  keywords: ['Contact MIN', 'Mathematics Initiatives Nepal Contact', 'Math Olympiad Nepal Inquiry', 'MIN Partnership', 'Contact Us Nepal Math'],
+  keywords: ['Contact MIN Nepal', 'Mathematics Initiatives Nepal Contact', 'Math Olympiad Nepal Inquiry', 'MIN Partnership', 'Contact Us Nepal Math'],
   openGraph: {
-    title: 'Contact & Inquiries | MIN',
-    description: 'Reach out to the Mathematics Initiatives in Nepal team for collaborations, partnerships, or any academic inquiries.',
-    images: [{ url: '/images/og-default.png', width: 1200, height: 630, alt: 'Contact — MIN' }],
+    title: 'Contact & Inquiries | MIN Nepal',
+    url: '/contact',
+    description: 'Reach out to the Mathematics Initiatives in Nepal (MIN Nepal) team for collaborations, partnerships, or any academic inquiries.',
   },
   alternates: { canonical: '/contact' },
 }

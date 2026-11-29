@@ -1,11 +1,11 @@
 export const metadata = {
   title: 'Road to Olympiad (RTO)',
-  description: 'How the mathematics olympiad pathway works in Nepal, from the District Mathematics Olympiad to the IMO, with a study roadmap for each stage and links to practice material.',
-  keywords: ['Road to Olympiad', 'RTO', 'Nepal Math Olympiad', 'DMO Nepal', 'PMO Nepal', 'NMO Nepal', 'IMO Nepal', 'Olympiad preparation Nepal', 'MIN RTO'],
+  description: 'How the mathematics olympiad pathway works in Nepal, from the District Level Mathematics Olympiad (DMO) to the IMO, with a study roadmap and free resources from MIN Nepal.',
+  keywords: ['Road to Olympiad', 'RTO', 'MIN Nepal RTO', 'Nepal Math Olympiad', 'DMO Nepal', 'PMO Nepal', 'NMO Nepal', 'IMO Nepal', 'Olympiad preparation Nepal'],
   openGraph: {
-    title: 'Road to Olympiad (RTO) | MIN',
+    title: 'Road to Olympiad (RTO) | MIN Nepal',
+    url: '/rto',
     description: 'The olympiad pathway in Nepal, from DMO to IMO, with a study roadmap for each stage.',
-    images: [{ url: '/images/og-default.png', width: 1200, height: 630, alt: 'Road to Olympiad — MIN' }],
   },
   alternates: { canonical: '/rto' },
 }
