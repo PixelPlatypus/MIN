@@ -1,6 +1,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
+import { usePathname } from 'next/navigation'
 import Image from 'next/image'
 import { m } from 'framer-motion'
 import { FacebookLogo, InstagramLogo, LinkedinLogo, YoutubeLogo, Envelope } from '@phosphor-icons/react'
@@ -37,7 +38,9 @@ const footerLinks = [
 ]
 
 export default function Footer({ settings: initialSettings = null }) {
+  const pathname = usePathname()
   const [settings, setSettings] = useState(initialSettings)
+  const isExamRoute = pathname?.startsWith('/exam/') || (pathname?.startsWith('/dmopractice/') && pathname !== '/dmopractice')
 
   useEffect(() => {
     if (initialSettings) {
@@ -50,6 +53,8 @@ export default function Footer({ settings: initialSettings = null }) {
       .then(data => setSettings(data))
       .catch(err => console.error('Footer settings load error', err))
   }, [initialSettings])
+
+  if (isExamRoute) return null
 
   const socialLinks = settings ? [
     { name: 'Facebook', icon: <FacebookLogo size={20} />, href: settings.facebook_url },

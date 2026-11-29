@@ -6,7 +6,8 @@ import { rateLimit } from '@/lib/rateLimit'
 export async function POST(request) {
   const formData = await request.formData()
   const file = formData.get('file')
-  const folder = formData.get('folder') || 'min-website/general'
+  const rawFolder = String(formData.get('folder') || 'min-website/general')
+  const folder = rawFolder.replace(/\.\./g, '').replace(/[^a-zA-Z0-9/_-]/g, '') || 'min-website/general'
 
   const isPublicSubmission = folder === 'min-website/submissions/pdfs'
 
@@ -38,18 +39,26 @@ export async function POST(request) {
 
   if (!file) return Response.json({ error: 'No file provided' }, { status: 400 })
 
-  // Validate type and size — allow any image format plus PDFs
-  const isImage = file.type.startsWith('image/')
+  // Validate type and size — allow safe raster images (no SVG) + PDFs; public submissions are PDF-only (max 5MB)
+  const ALLOWED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/gif', 'image/avif'])
+  const isImage = ALLOWED_IMAGE_TYPES.has(file.type)
   const isPdf = file.type === 'application/pdf'
-  if (!isImage && !isPdf) {
-    return Response.json({ error: 'File type not allowed. Please upload an image or PDF.' }, { status: 400 })
+  if (isPublicSubmission && !isPdf) {
+    return Response.json({ error: 'Public submissions only accept PDF files.' }, { status: 400 })
   }
-  if (file.size > 10 * 1024 * 1024) {
-    return Response.json({ error: 'File too large (max 10MB)' }, { status: 400 })
+  if (!isImage && !isPdf) {
+    return Response.json({ error: 'File type not allowed. Please upload a PNG, JPEG, WebP, GIF, AVIF, or PDF.' }, { status: 400 })
+  }
+  const maxBytes = isPublicSubmission ? 5 * 1024 * 1024 : 10 * 1024 * 1024
+  if (file.size > maxBytes) {
+    return Response.json({ error: `File too large (max ${isPublicSubmission ? '5MB' : '10MB'})` }, { status: 400 })
   }
 
   const buffer = Buffer.from(await file.arrayBuffer())
-  const resource_type = file.type === 'application/pdf' ? 'raw' : 'image'
+  if (isPdf && buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+    return Response.json({ error: 'Invalid PDF file signature.' }, { status: 400 })
+  }
+  const resource_type = isPdf ? 'raw' : 'image'
   const bucketName = resource_type === 'raw' ? 'documents' : 'media'
   const sanitizedBaseName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
   const fileName = `${Date.now()}-${sanitizedBaseName}`
@@ -98,9 +107,6 @@ export async function POST(request) {
 
   } catch (error) {
     console.error('API Upload: Fatal Error:', error)
-    return Response.json({ 
-      error: 'Upload failed', 
-      details: error.message 
-    }, { status: 500 })
+    return Response.json({ error: 'Upload failed' }, { status: 500 })
   }
 }

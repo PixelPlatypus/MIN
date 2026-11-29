@@ -2,29 +2,18 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { m, AnimatePresence } from 'framer-motion'
 import { useParams, useRouter } from 'next/navigation'
+import { useTheme } from 'next-themes'
 import DesmosCalculator from '@/components/ui/DesmosCalculator'
+import { startExamTour } from '@/lib/examTour'
+import { useExamSecurity } from '@/components/shared/useExamSecurity'
+import FullscreenExitWarningModal from '@/components/shared/FullscreenExitWarningModal'
 import { 
   Clock, CaretRight as ChevronRight, CaretLeft as ChevronLeft, PaperPlaneTilt as Send, Calculator, 
   Trophy as Award, ArrowsClockwise as RotateCcw, CheckCircle as CheckCircle2, Warning as AlertTriangle, 
   X, ShieldWarning as ShieldAlert, SquaresFour as Grid3X3, XCircle, Lightning as Zap, Layout,
-  MagnifyingGlassPlus, ArrowLeft, YoutubeLogo, Star, SealCheck, House,
+  MagnifyingGlassPlus, ArrowLeft, YoutubeLogo, Star, SealCheck, House, Question, Eraser, Sun, Moon
 } from '@phosphor-icons/react'
-import 'katex/dist/katex.min.css'
-import { InlineMath, BlockMath } from 'react-katex'
-
-function MathText({ text, className = '' }) {
-  if (!text) return null
-  const parts = text.split(/(\$\$[\s\S]*?\$\$|\$[\s\S]*?\$)/)
-  return (
-    <span className={className}>
-      {parts.map((part, i) => {
-        if (part.startsWith('$$')) return <BlockMath key={i}>{part.slice(2, -2)}</BlockMath>
-        if (part.startsWith('$')) return <InlineMath key={i}>{part.slice(1, -1)}</InlineMath>
-        return <span key={i}>{part}</span>
-      })}
-    </span>
-  )
-}
+import MathText from '@/components/shared/MathText'
 
 function SubmitModal({ questions, answers, onConfirm, onCancel }) {
   const unanswered = questions.filter(q => !answers[q.id])
@@ -117,14 +106,27 @@ function AnimatedNumber({ target, duration = 1200 }) {
 export default function ExamInterface() {
   const { setId } = useParams()
   const router = useRouter()
+  const { resolvedTheme, setTheme } = useTheme()
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+  const toggleTheme = () => setTheme(resolvedTheme === 'dark' ? 'light' : 'dark')
 
   const [set, setSet] = useState(null)
   const [questions, setQuestions] = useState([])
   const [loading, setLoading] = useState(true)
   const [currentIdx, setCurrentIdx] = useState(0)
+  const [visitedIndices, setVisitedIndices] = useState(() => new Set([0]))
   const [answers, setAnswers] = useState({})
+  const [isTourActive, setIsTourActive] = useState(false)
+  const [showFullscreenWarning, setShowFullscreenWarning] = useState(false)
   const [timeLeft, setTimeLeft] = useState(0)
-  const [startTime] = useState(Date.now())
+  const startTimeRef = useRef(Date.now())
+  const answersRef = useRef({})
+  const finishedRef = useRef(false)
+
+  useEffect(() => {
+    answersRef.current = answers
+  }, [answers])
   const [isFinished, setIsFinished] = useState(false)
   const [isSecurityBreach, setIsSecurityBreach] = useState(false)
   const [score, setScore] = useState(0)
@@ -178,57 +180,104 @@ export default function ExamInterface() {
   }, [setId])
 
   const handleFinishExam = useCallback((auto = false) => {
-    if (isFinished) return
-    const taken = Math.floor((Date.now() - startTime) / 1000)
+    if (finishedRef.current || isFinished) return
+    finishedRef.current = true
+    const taken = Math.max(0, Math.floor((Date.now() - startTimeRef.current) / 1000))
     setTimeTaken(taken)
+    const latestAnswers = answersRef.current
     let currentScore = 0
-    questions.forEach(q => { if (answers[q.id] === q.correct_option) currentScore += q.marks || 1 })
+    questions.forEach(q => {
+      const userAns = latestAnswers[q.id] ? String(latestAnswers[q.id]).trim().toUpperCase() : ''
+      const correctOpt = q.correct_option ? String(q.correct_option).trim().toUpperCase() : ''
+      if (userAns && userAns === correctOpt) currentScore += q.marks || 1
+    })
     setScore(currentScore)
     setIsFinished(true)
     setIsTimeUp(auto)
     setShowSubmitModal(false)
     setHasConsented(false)
     const history = JSON.parse(localStorage.getItem('min_exam_history') || '[]')
-    const breakdown = questions.map(q => ({
-      text: q.question_text,
-      userAnswer: answers[q.id] || null,
-      correctAnswer: q.correct_option,
-      isCorrect: answers[q.id] === q.correct_option,
-      options: { a: q.option_a, b: q.option_b, c: q.option_c, d: q.option_d },
-      youtube_url: q.youtube_url || null
-    })).filter(q => !q.isCorrect)
-    history.push({ setId, setName: set.name, score: currentScore, total: questions.reduce((a, q) => a + (q.marks || 1), 0), date: new Date().toISOString(), wrongAnswers: breakdown })
+    const breakdown = questions.map(q => {
+      const userAns = latestAnswers[q.id] ? String(latestAnswers[q.id]).trim().toUpperCase() : null
+      const correctOpt = q.correct_option ? String(q.correct_option).trim().toUpperCase() : ''
+      return {
+        text: q.question_text,
+        userAnswer: userAns,
+        correctAnswer: correctOpt,
+        isCorrect: Boolean(userAns && userAns === correctOpt),
+        options: { a: q.option_a, b: q.option_b, c: q.option_c, d: q.option_d },
+        youtube_url: q.youtube_url || null
+      }
+    }).filter(q => !q.isCorrect)
+    history.unshift({ setId, setName: set.name, score: currentScore, total: questions.reduce((a, q) => a + (q.marks || 1), 0), date: new Date().toISOString(), wrongAnswers: breakdown })
     localStorage.setItem('min_exam_history', JSON.stringify(history))
-  }, [isFinished, questions, answers, set, setId, startTime])
+  }, [isFinished, questions, set, setId])
 
-  // Timer
+  // Timer (starts only after consent, ticks once per second)
   useEffect(() => {
-    if (loading || isFinished || timeLeft <= 0) return
+    if (!hasConsented || loading || isFinished) return
     const timer = setInterval(() => {
-      setTimeLeft(prev => {
-        if (prev <= 1) { clearInterval(timer); handleFinishExam(true); return 0 }
-        return prev - 1
-      })
+      setTimeLeft(prev => (prev <= 1 ? 0 : prev - 1))
     }, 1000)
     return () => clearInterval(timer)
-  }, [loading, isFinished, timeLeft, handleFinishExam])
+  }, [hasConsented, loading, isFinished])
 
-  // Security
+  // Auto-submit cleanly when timer reaches 0
   useEffect(() => {
-    if (isFinished || loading) return
-    const handleSecurityBreach = () => {
-      if (isFinished) return
-      setIsSecurityBreach(true)
+    if (hasConsented && !loading && !isFinished && timeLeft === 0 && questions.length > 0) {
       handleFinishExam(true)
     }
-    const handleVisibility = () => { if (document.visibilityState === 'hidden') handleSecurityBreach() }
-    window.addEventListener('blur', handleSecurityBreach)
-    document.addEventListener('visibilitychange', handleVisibility)
-    return () => {
-      window.removeEventListener('blur', handleSecurityBreach)
-      document.removeEventListener('visibilitychange', handleVisibility)
+  }, [hasConsented, loading, isFinished, timeLeft, questions.length, handleFinishExam])
+
+  // Security
+  const { requestFullscreen } = useExamSecurity({
+    active: hasConsented && !loading && !isFinished,
+    strict: true,
+    paused: isTourActive,
+    onFullscreenExit: () => setShowFullscreenWarning(true),
+    onBreach: () => {
+      setShowFullscreenWarning(false)
+      setIsSecurityBreach(true)
+      handleFinishExam(true)
+    },
+  })
+
+  const goToQuestion = useCallback((idx) => {
+    setCurrentIdx(idx)
+    setVisitedIndices(prev => {
+      const next = new Set(prev)
+      next.add(idx)
+      return next
+    })
+  }, [])
+
+  const launchTour = useCallback(() => {
+    startExamTour({
+      isRealExam: false,
+      allowCalculator: true,
+      onStart: () => setIsTourActive(true),
+      onDestroy: () => setIsTourActive(false),
+    })
+  }, [])
+
+  // Keyboard navigation & option selection
+  useEffect(() => {
+    if (!hasConsented || loading || isFinished || showSubmitModal) return
+    const onKey = (e) => {
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return
+      const q = questions[currentIdx]
+      if (!q) return
+      const k = e.key.toUpperCase()
+      if (k === '1' || k === 'A') setAnswers(prev => ({ ...prev, [q.id]: 'A' }))
+      else if (k === '2' || k === 'B') setAnswers(prev => ({ ...prev, [q.id]: 'B' }))
+      else if (k === '3' || k === 'C') setAnswers(prev => ({ ...prev, [q.id]: 'C' }))
+      else if (k === '4' || k === 'D') setAnswers(prev => ({ ...prev, [q.id]: 'D' }))
+      else if (e.key === 'ArrowRight' && currentIdx < questions.length - 1) goToQuestion(currentIdx + 1)
+      else if (e.key === 'ArrowLeft' && currentIdx > 0) goToQuestion(currentIdx - 1)
     }
-  }, [isFinished, loading, handleFinishExam, hasConsented])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [hasConsented, loading, isFinished, showSubmitModal, questions, currentIdx, goToQuestion])
 
   const formatTime = (s) => `${Math.floor(s / 60)}:${(s % 60).toString().padStart(2, '0')}`
 
@@ -309,7 +358,7 @@ export default function ExamInterface() {
                 transition={{ delay: 0.3 }}
                 className="text-3xl sm:text-4xl font-black tracking-tight"
               >
-                {isExcellent ? '🎉 Excellent Work!' : isGood ? '👍 Good Effort!' : '💪 Keep Practicing!'}
+                {isExcellent ? 'Excellent Work!' : isGood ? 'Good Effort!' : 'Keep Practicing!'}
               </m.h2>
               <p className="text-auto-secondary">
                 Completed: <span className="text-primary dark:text-secondary font-bold">{set.name}</span>
@@ -416,7 +465,9 @@ export default function ExamInterface() {
                             })}
                           </div>
                           {!userAns && (
-                            <p className="text-xs font-bold text-amber-600 dark:text-amber-300">⚠ Not answered</p>
+                            <p className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 dark:text-amber-300">
+                              <AlertTriangle size={13} weight="fill" /> Not answered
+                            </p>
                           )}
                           {q.youtube_url && (
                             <a href={q.youtube_url} target="_blank" rel="noopener noreferrer"
@@ -440,9 +491,23 @@ export default function ExamInterface() {
 
   const currentQuestion = questions[currentIdx]
   const answeredCount = Object.keys(answers).length
+  const skippedCount = questions.filter((q, i) => !answers[q.id] && visitedIndices.has(i) && i !== currentIdx).length
+
+  const getTileStatusClass = (q, i) => {
+    if (currentIdx === i) {
+      return 'bg-primary text-white border-primary shadow-lg scale-110 z-10 dark:bg-secondary dark:text-primary-dark dark:border-secondary'
+    }
+    if (answers[q.id]) {
+      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25'
+    }
+    if (visitedIndices.has(i)) {
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35 hover:bg-amber-500/25'
+    }
+    return 'bg-white/60 dark:bg-white/5 border-primary/15 dark:border-white/15 text-auto-tertiary hover:border-primary/40 dark:hover:border-secondary/50'
+  }
 
   return (
-    <div className="min-h-screen flex flex-col pt-[80px]">
+    <div className="min-h-screen flex flex-col select-none print:hidden">
 
       {/* Image Zoom Modal */}
       <AnimatePresence>
@@ -462,6 +527,19 @@ export default function ExamInterface() {
       {showSubmitModal && (
         <SubmitModal questions={questions} answers={answers} onConfirm={() => handleFinishExam(false)} onCancel={() => setShowSubmitModal(false)} />
       )}
+
+      <FullscreenExitWarningModal
+        open={showFullscreenWarning}
+        isMock
+        onReturnToFullscreen={async () => {
+          setShowFullscreenWarning(false)
+          await requestFullscreen()
+        }}
+        onConfirmExit={() => {
+          setShowFullscreenWarning(false)
+          handleFinishExam(false)
+        }}
+      />
 
       {/* Security Consent */}
       <AnimatePresence>
@@ -488,7 +566,16 @@ export default function ExamInterface() {
                 <p className="text-xs font-bold text-amber-700 dark:text-amber-200">Anti-Cheat Mode Active</p>
               </div>
               <button
-                onClick={() => setHasConsented(true)}
+                onClick={() => {
+                  setHasConsented(true)
+                  requestFullscreen()
+                  if (!localStorage.getItem('min_dmo_tour_seen')) {
+                    setTimeout(() => {
+                      localStorage.setItem('min_dmo_tour_seen', '1')
+                      launchTour()
+                    }, 450)
+                  }
+                }}
                 className="btn-brand w-full"
               >
                 I Understand — Start Exam
@@ -514,18 +601,16 @@ export default function ExamInterface() {
                 <h4 className="text-lg font-black">Question Navigator</h4>
                 <button onClick={() => setShowNavigator(false)} className="p-2 rounded-xl bg-primary/5 dark:bg-white/10"><X size={20} /></button>
               </div>
-              <div className="flex gap-4 mb-4">
-                <div className="flex items-center gap-2 text-xs font-bold text-emerald-600 dark:text-emerald-400"><div className="w-2 h-2 rounded-full bg-emerald-500"/>Answered</div>
-                <div className="flex items-center gap-2 text-xs font-bold text-auto-tertiary"><div className="w-2 h-2 rounded-full bg-primary/15 dark:bg-white/15"/>Pending</div>
+              <div className="grid grid-cols-2 gap-2 mb-4 text-xs font-bold">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400"><div className="w-2.5 h-2.5 rounded-full bg-emerald-500"/>Attempted ({answeredCount})</div>
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-300"><div className="w-2.5 h-2.5 rounded-full bg-amber-500"/>Skipped ({skippedCount})</div>
+                <div className="flex items-center gap-2 text-auto-tertiary"><div className="w-2.5 h-2.5 rounded-full bg-primary/20 dark:bg-white/20"/>Unattempted</div>
+                <div className="flex items-center gap-2 text-primary dark:text-secondary"><div className="w-2.5 h-2.5 rounded-full bg-primary dark:bg-secondary"/>Current</div>
               </div>
               <div className="grid grid-cols-5 sm:grid-cols-6 gap-3">
                 {questions.map((q, i) => (
-                  <button key={q.id} onClick={() => { setCurrentIdx(i); setShowNavigator(false) }}
-                    className={`h-12 rounded-xl text-xs font-black transition-all border flex items-center justify-center ${
-                      currentIdx === i ? 'bg-primary text-white border-primary shadow-lg scale-110 dark:bg-secondary dark:text-primary-dark dark:border-secondary' :
-                      answers[q.id] ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' :
-                      'bg-white/60 dark:bg-white/5 border-primary/15 dark:border-white/15 text-auto-tertiary'
-                    }`}
+                  <button key={q.id} onClick={() => { goToQuestion(i); setShowNavigator(false) }}
+                    className={`h-12 rounded-xl text-xs font-black transition-all border flex items-center justify-center ${getTileStatusClass(q, i)}`}
                   >{i + 1}</button>
                 ))}
               </div>
@@ -535,29 +620,31 @@ export default function ExamInterface() {
       </AnimatePresence>
 
       {/* ── Floating HUD ───────────────────────────────── */}
-      <div className="fixed top-[92px] left-1/2 -translate-x-1/2 w-[95%] max-w-2xl z-30 bg-white/85 dark:bg-primary-dark/85 backdrop-blur-xl border border-primary/10 dark:border-white/15 shadow-[0_24px_48px_-24px_rgba(22,85,109,0.35)] dark:shadow-black/40 rounded-full px-4 h-14 flex items-center gap-2 md:gap-3">
-        <div className="flex flex-col justify-center items-start min-w-0 flex-1">
-          <p className="text-[11px] font-bold text-auto-tertiary truncate max-w-[120px] md:max-w-[200px]">
-            {set?.name || '...'}
-          </p>
-          <div className="flex items-center gap-2.5">
-            <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{answeredCount}</span>
-            <span className="text-[10px] font-bold text-auto-tertiary">Done</span>
-            <div className="w-1 h-1 rounded-full bg-primary/20 dark:bg-white/25" />
-            <span className="text-sm font-black text-amber-600 dark:text-amber-300 tabular-nums">{questions.length - answeredCount}</span>
-            <span className="text-[10px] font-bold text-auto-tertiary">Left</span>
+      <div className="fixed top-4 sm:top-6 left-1/2 -translate-x-1/2 w-[95%] max-w-2xl z-30 bg-white/90 dark:bg-primary-dark/90 backdrop-blur-xl border border-primary/10 dark:border-white/15 shadow-xl rounded-full px-4 h-14 flex items-center gap-2 md:gap-3">
+        <div data-tour="exam-progress" className="flex items-center gap-3 flex-1 min-w-0">
+          <div className="flex flex-col justify-center items-start min-w-0">
+            <p className="text-[11px] font-bold text-auto-tertiary truncate max-w-[120px] md:max-w-[200px]">
+              {set?.name || '...'}
+            </p>
+            <div className="flex items-center gap-2.5">
+              <span className="text-sm font-black text-emerald-600 dark:text-emerald-400 tabular-nums">{answeredCount}</span>
+              <span className="text-[10px] font-bold text-auto-tertiary">Done</span>
+              <div className="w-1 h-1 rounded-full bg-primary/20 dark:bg-white/25" />
+              <span className="text-sm font-black text-amber-600 dark:text-amber-300 tabular-nums">{questions.length - answeredCount}</span>
+              <span className="text-[10px] font-bold text-auto-tertiary">Left</span>
+            </div>
+          </div>
+
+          <div className="flex-1 h-1.5 bg-primary/10 dark:bg-white/10 rounded-full overflow-hidden mx-2 hidden sm:block">
+            <m.div
+              animate={{ width: `${(answeredCount / questions.length) * 100}%` }}
+              className="h-full bg-primary dark:bg-secondary rounded-full"
+            />
           </div>
         </div>
 
-        <div className="flex-1 h-1.5 bg-primary/10 dark:bg-white/10 rounded-full overflow-hidden mx-2 hidden sm:block">
-          <m.div
-            animate={{ width: `${(answeredCount / questions.length) * 100}%` }}
-            className="h-full bg-primary dark:bg-secondary rounded-full"
-          />
-        </div>
-
         {/* Timer */}
-        <div className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-black tabular-nums shrink-0 ${
+        <div data-tour="exam-timer" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-black tabular-nums shrink-0 ${
           timeLeft < 120 ? 'bg-rose-500/10 border-rose-500 text-rose-600 dark:text-rose-300 animate-pulse' : 'bg-primary/5 dark:bg-white/5 border-primary/15 dark:border-white/15 text-dynamic'
         }`} title="Remaining Time">
           <Clock size={13} /> {formatTime(timeLeft)}
@@ -566,12 +653,32 @@ export default function ExamInterface() {
         <div className="h-5 w-px bg-primary/15 dark:bg-white/15 shrink-0" />
 
         <button
+          data-tour="exam-calculator"
           onClick={() => setShowCalculator(prev => !prev)}
           className={`p-2 rounded-xl transition-all shrink-0 ${showCalculator ? 'bg-primary text-white shadow-lg dark:bg-secondary dark:text-primary-dark' : 'hover:bg-primary/10 text-primary dark:text-secondary dark:hover:bg-white/10'}`}
           title="Toggle Calculator"
         >
           <Calculator size={17} />
         </button>
+
+        <button
+          onClick={launchTour}
+          className="p-2 rounded-xl hover:bg-primary/10 text-primary dark:text-secondary dark:hover:bg-white/10 transition-all shrink-0"
+          title="Exam Interface Guide"
+        >
+          <Question size={17} weight="bold" />
+        </button>
+
+        {mounted && (
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="p-2 rounded-xl hover:bg-primary/10 text-primary dark:text-secondary dark:hover:bg-white/10 transition-all shrink-0"
+            title={`Switch to ${resolvedTheme === 'dark' ? 'Light' : 'Dark'} Mode`}
+          >
+            {resolvedTheme === 'dark' ? <Sun size={17} weight="bold" /> : <Moon size={17} weight="bold" />}
+          </button>
+        )}
 
         <button onClick={() => setShowNavigator(true)}
           className="lg:hidden p-2 rounded-xl bg-primary/5 dark:bg-white/5 border border-primary/15 dark:border-white/15 relative shrink-0"
@@ -622,6 +729,7 @@ export default function ExamInterface() {
             {/* Question Card */}
             <m.div
               key={currentQuestion.id}
+              data-tour="exam-question-card"
               initial={{ opacity: 0, x: 20 }}
               animate={{ opacity: 1, x: 0 }}
               className="card-brand flex-1 min-w-0 p-5 sm:p-6 md:p-10"
@@ -636,9 +744,23 @@ export default function ExamInterface() {
                     of {questions.length}
                   </span>
                 </div>
-                <span className="bg-primary/5 dark:bg-white/5 px-3 py-1.5 rounded-xl text-xs font-bold text-primary dark:text-secondary border border-primary/15 dark:border-secondary/25">
-                  {currentQuestion.marks} {currentQuestion.marks === 1 ? 'Mark' : 'Marks'}
-                </span>
+                <div className="flex items-center gap-3">
+                  {answers[currentQuestion.id] && (
+                    <button
+                      onClick={() => setAnswers(prev => {
+                        const copy = { ...prev }
+                        delete copy[currentQuestion.id]
+                        return copy
+                      })}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-auto-tertiary hover:text-rose-500 transition-colors"
+                    >
+                      <Eraser size={13} /> Clear
+                    </button>
+                  )}
+                  <span className="bg-primary/5 dark:bg-white/5 px-3 py-1.5 rounded-xl text-xs font-bold text-primary dark:text-secondary border border-primary/15 dark:border-secondary/25">
+                    {currentQuestion.marks} {currentQuestion.marks === 1 ? 'Mark' : 'Marks'}
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-7">
@@ -691,27 +813,32 @@ export default function ExamInterface() {
             </m.div>
 
             {/* Desktop Navigator */}
-            <div className="hidden lg:flex lg:w-64 flex-col gap-4">
+            <div data-tour="exam-navigator" className="hidden lg:flex lg:w-64 flex-col gap-4">
               <div className="card-brand p-5 space-y-5">
                 <div>
                   <h4 className="font-black text-dynamic text-sm mb-3">Navigator</h4>
-                  <div className="flex flex-wrap gap-2.5">
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-400"><div className="w-1.5 h-1.5 rounded-full bg-emerald-500"/>Done</div>
-                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-auto-tertiary"><div className="w-1.5 h-1.5 rounded-full bg-primary/15 dark:bg-white/15"/>Pending</div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
+                    <div data-tour="legend-attempted" className="flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400"><div className="w-2 h-2 rounded-full bg-emerald-500"/>Attempted</div>
+                    <div data-tour="legend-skipped" className="flex items-center gap-1.5 text-amber-600 dark:text-amber-300"><div className="w-2 h-2 rounded-full bg-amber-500"/>Skipped</div>
+                    <div data-tour="legend-unattempted" className="flex items-center gap-1.5 text-auto-tertiary"><div className="w-2 h-2 rounded-full bg-primary/20 dark:bg-white/20"/>Unattempted</div>
+                    <div data-tour="legend-current" className="flex items-center gap-1.5 text-primary dark:text-secondary"><div className="w-2 h-2 rounded-full bg-primary dark:bg-secondary"/>Current</div>
                   </div>
                 </div>
                 <div className="grid grid-cols-5 gap-2">
                   {questions.map((q, i) => (
-                    <button key={q.id} onClick={() => setCurrentIdx(i)}
-                      className={`h-9 rounded-lg text-[11px] font-black transition-all border flex items-center justify-center ${
-                        currentIdx === i ? 'bg-primary text-white border-primary shadow-lg scale-110 z-10 dark:bg-secondary dark:text-primary-dark dark:border-secondary' :
-                        answers[q.id] ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25' :
-                        'bg-white/60 dark:bg-white/5 border-primary/15 dark:border-white/15 text-auto-tertiary hover:border-primary/40 dark:hover:border-secondary/50'
-                      }`}
+                    <button key={q.id} onClick={() => goToQuestion(i)}
+                      className={`h-9 rounded-lg text-[11px] font-black transition-all border flex items-center justify-center ${getTileStatusClass(q, i)}`}
                       title={`Q${i + 1}`}
                     >{i + 1}</button>
                   ))}
                 </div>
+                <button
+                  data-tour="exam-submit"
+                  onClick={() => setShowSubmitModal(true)}
+                  className="btn-brand w-full py-2.5 text-xs"
+                >
+                  <Send size={14} weight="bold" /> Submit Practice
+                </button>
               </div>
             </div>
           </div>
@@ -719,7 +846,7 @@ export default function ExamInterface() {
           {/* Navigation Controls */}
           <div className="flex items-center justify-between gap-3">
             <button
-              onClick={() => setCurrentIdx(prev => Math.max(0, prev - 1))}
+              onClick={() => goToQuestion(Math.max(0, currentIdx - 1))}
               disabled={currentIdx === 0}
               className="btn-brand-outline px-5 py-3 text-sm disabled:opacity-40"
             >
@@ -729,9 +856,9 @@ export default function ExamInterface() {
             {/* Dot progress (desktop) */}
             <div className="hidden md:flex flex-wrap justify-center items-center gap-1.5 min-w-0">
               {questions.map((_, i) => (
-                <button key={i} onClick={() => setCurrentIdx(i)}
+                <button key={i} onClick={() => goToQuestion(i)}
                   className={`rounded-full transition-all ${
-                    currentIdx === i ? 'bg-primary dark:bg-secondary w-6 h-2.5' : answers[questions[i].id] ? 'bg-emerald-500 w-2.5 h-2.5' : 'bg-primary/15 dark:bg-white/15 w-2.5 h-2.5 hover:bg-primary/30 dark:hover:bg-white/30'
+                    currentIdx === i ? 'bg-primary dark:bg-secondary w-6 h-2.5' : answers[questions[i].id] ? 'bg-emerald-500 w-2.5 h-2.5' : visitedIndices.has(i) ? 'bg-amber-500 w-2.5 h-2.5' : 'bg-primary/15 dark:bg-white/15 w-2.5 h-2.5 hover:bg-primary/30 dark:hover:bg-white/30'
                   }`}
                 />
               ))}
@@ -747,7 +874,7 @@ export default function ExamInterface() {
                 </button>
               ) : (
                 <button
-                  onClick={() => setCurrentIdx(prev => Math.min(questions.length - 1, prev + 1))}
+                  onClick={() => goToQuestion(Math.min(questions.length - 1, currentIdx + 1))}
                   className="btn-brand px-6 sm:px-8 py-3 text-sm"
                 >
                   Next <ChevronRight size={17} weight="bold" />

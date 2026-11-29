@@ -23,6 +23,8 @@ export default function Navbar({ settings: initialSettings = null }) {
   const pathname = usePathname()
   const [settings, setSettings] = useState(initialSettings)
 
+  const isExamRoute = pathname?.startsWith('/exam/') || (pathname?.startsWith('/dmopractice/') && pathname !== '/dmopractice')
+
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 20)
@@ -42,6 +44,8 @@ export default function Navbar({ settings: initialSettings = null }) {
       .then(data => setSettings(data))
       .catch(err => console.error('Navbar settings load error', err))
   }, [initialSettings])
+
+  if (isExamRoute) return null
 
   return (
     <nav 

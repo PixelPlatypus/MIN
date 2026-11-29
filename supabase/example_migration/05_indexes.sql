@@ -45,3 +45,9 @@ CREATE INDEX idx_form_submissions_status ON public.form_submissions (status);
 
 -- PRACTICE
 CREATE INDEX idx_practice_sets_is_published ON public.practice_sets (is_published) WHERE is_published = TRUE;
+
+-- REAL EXAMS
+CREATE INDEX idx_exams_slug ON public.exams (slug);
+CREATE INDEX idx_exams_starts_at ON public.exams (starts_at) WHERE starts_at IS NOT NULL;
+CREATE INDEX idx_exam_submissions_exam_id ON public.exam_submissions (exam_id);
+CREATE INDEX idx_exam_submissions_submitted_at ON public.exam_submissions (submitted_at DESC);

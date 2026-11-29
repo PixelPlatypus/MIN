@@ -5,17 +5,17 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 const typeIcons = {
-  'ARTICLE': <FileText className="text-primary" />,
-  'PROBLEM': <Tag className="text-cyan" />,
-  'BLOG': <FileText className="text-purple" />,
-  'RESOURCE': <FileDown className="text-orange" />,
-  'VIDEO': <Video className="text-coral" />,
+  'ARTICLE': <FileText className="text-primary dark:text-secondary" />,
+  'PROBLEM': <Tag className="text-cyan-700 dark:text-cyan-300" />,
+  'BLOG': <FileText className="text-purple-700 dark:text-purple-300" />,
+  'RESOURCE': <FileDown className="text-amber-700 dark:text-amber-300" />,
+  'VIDEO': <Video className="text-rose-700 dark:text-rose-300" />,
 }
 
 export default function ContentCard({ item, index, fallbackImage }) {
   const { title, slug, type, content_type, excerpt, cover_url, author_name, published_at, tags = [], video_metadata = {} } = item
 
-  const icon = typeIcons[type] || <FileText className="text-primary" />
+  const icon = typeIcons[type] || <FileText className="text-primary dark:text-secondary" />
 
   return (
     <m.div

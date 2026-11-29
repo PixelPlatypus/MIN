@@ -34,29 +34,29 @@ export default function ProgramsGrid({ initialPrograms = [], settings: initialSe
 
   const getIcon = (slug) => {
     const icons = {
-      'eta-campaigns': <Megaphone size={30} weight="duotone" className="text-primary" />,
-      'jmoc': <Trophy size={30} weight="duotone" className="text-cyan" />,
-      'm3-bootcamp': <Laptop size={30} weight="duotone" className="text-purple" />,
-      'm³-bootcamp': <Laptop size={30} weight="duotone" className="text-purple" />, // slug in the DB uses a superscript 3
-      'women-in-mathematics': <GraduationCap size={30} weight="duotone" className="text-coral" />,
-      'road-to-olympiad': <BookOpen size={30} weight="duotone" className="text-orange" />,
-      'digital-content': <Users size={30} weight="duotone" className="text-green" />,
-      'minspire': <Lightbulb size={30} weight="duotone" className="text-primary" />,
+      'eta-campaigns': <Megaphone size={30} weight="duotone" className="text-primary dark:text-secondary" />,
+      'jmoc': <Trophy size={30} weight="duotone" className="text-cyan-700 dark:text-cyan-300" />,
+      'm3-bootcamp': <Laptop size={30} weight="duotone" className="text-purple-700 dark:text-purple-300" />,
+      'm³-bootcamp': <Laptop size={30} weight="duotone" className="text-purple-700 dark:text-purple-300" />, // slug in the DB uses a superscript 3
+      'women-in-mathematics': <GraduationCap size={30} weight="duotone" className="text-rose-700 dark:text-rose-300" />,
+      'road-to-olympiad': <BookOpen size={30} weight="duotone" className="text-amber-700 dark:text-amber-300" />,
+      'digital-content': <Users size={30} weight="duotone" className="text-emerald-700 dark:text-emerald-300" />,
+      'minspire': <Lightbulb size={30} weight="duotone" className="text-primary dark:text-secondary" />,
     }
-    return icons[slug] || <Layers size={30} weight="duotone" className="text-primary" />
+    return icons[slug] || <Layers size={30} weight="duotone" className="text-primary dark:text-secondary" />
   }
 
   const getColor = (slug) => {
     const colors = {
-      'eta-campaigns': 'bg-primary/10',
-      'jmoc': 'bg-cyan/10',
-      'm3-bootcamp': 'bg-purple/10',
-      'm³-bootcamp': 'bg-purple/10',
-      'women-in-mathematics': 'bg-coral/10',
-      'road-to-olympiad': 'bg-orange/10',
-      'digital-content': 'bg-green/10',
+      'eta-campaigns': 'bg-primary/10 dark:bg-secondary/15',
+      'jmoc': 'bg-cyan-500/12 dark:bg-cyan-400/15',
+      'm3-bootcamp': 'bg-purple-500/12 dark:bg-purple-400/15',
+      'm³-bootcamp': 'bg-purple-500/12 dark:bg-purple-400/15',
+      'women-in-mathematics': 'bg-rose-500/12 dark:bg-rose-400/15',
+      'road-to-olympiad': 'bg-amber-500/12 dark:bg-amber-400/15',
+      'digital-content': 'bg-emerald-500/12 dark:bg-emerald-400/15',
     }
-    return colors[slug] || 'bg-primary/10'
+    return colors[slug] || 'bg-primary/10 dark:bg-secondary/15'
   }
 
   // Full class names so Tailwind compiles them

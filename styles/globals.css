@@ -217,6 +217,73 @@
   }
 }
 
+/* ── Browser-surface polish (impeccable craft-floor) ── */
+@layer base {
+  /* Text selection: brand teal tint instead of blue */
+  ::selection {
+    background-color: rgb(22 85 109 / 0.18);
+    color: var(--color-text-primary);
+  }
+  .dark ::selection {
+    background-color: rgb(246 240 148 / 0.25);
+    color: #ffffff;
+  }
+
+  /* Caret: brand teal */
+  input, textarea, [contenteditable] {
+    caret-color: var(--color-primary);
+  }
+  .dark input, .dark textarea, .dark [contenteditable] {
+    caret-color: var(--color-secondary);
+  }
+
+  /* Focus rings: brand-coloured, no browser default blue */
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  .dark :focus-visible {
+    outline-color: var(--color-secondary);
+  }
+
+  /* Link underlines: offset so descenders breathe */
+  a {
+    text-underline-offset: 0.2em;
+  }
+
+  /* Custom scrollbar (Webkit): thin, brand-coloured thumb */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(22 85 109 / 0.25);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(22 85 109 / 0.45);
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background: rgb(246 240 148 / 0.2);
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: rgb(246 240 148 / 0.4);
+  }
+
+  /* Firefox scrollbar */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(22 85 109 / 0.25) transparent;
+  }
+  .dark * {
+    scrollbar-color: rgb(246 240 148 / 0.2) transparent;
+  }
+}
+
 /* Brand primitives live in the components layer so utilities (px-6, rounded-xl…) can override them */
 @layer components {
   /* Section eyebrow: small pill with a pulsing brand dot */

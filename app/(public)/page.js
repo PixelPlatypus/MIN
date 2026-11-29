@@ -9,6 +9,7 @@ import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_SHORT_DESCRIPTION, SITE_SUM
 const Timeline = dynamic(() => import('@/components/public/Timeline'), { ssr: true })
 const Recognition = dynamic(() => import('@/components/public/Recognition'), { ssr: true })
 const JoinUsCTA = dynamic(() => import('@/components/public/JoinUsCTA'), { ssr: true })
+const DMOPracticeSection = dynamic(() => import('@/components/public/DMOPracticeSection'), { ssr: true })
 
 export const metadata = {
   title: 'Mathematics Initiatives in Nepal (MIN)',
@@ -29,11 +30,13 @@ export default async function Home() {
   const [
     { data: settings },
     { data: programs },
-    { data: timeline }
+    { data: timeline },
+    { data: practiceSets },
   ] = await Promise.all([
     getSiteSettings().then(data => ({ data })),
     supabase.from('programs').select('*').eq('status', 'ACTIVE').order('display_order', { ascending: true }),
-    supabase.from('timeline_events').select('*').order('sort_order', { ascending: true })
+    supabase.from('timeline_events').select('*').order('sort_order', { ascending: true }),
+    supabase.from('practice_sets').select('*, practice_questions(count)').eq('is_published', true).order('created_at', { ascending: false }),
   ])
 
 
@@ -59,6 +62,7 @@ export default async function Home() {
       <StatsCounter settings={settings} />
       <Mission settings={settings} />
       <ProgramsGrid initialPrograms={programs} settings={settings} />
+      <DMOPracticeSection initialSets={practiceSets ?? []} />
       <Timeline initialEvents={timeline} />
       <Recognition settings={settings} />
       <JoinUsCTA settings={settings} />

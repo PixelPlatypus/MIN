@@ -4,6 +4,7 @@ import { m, AnimatePresence } from 'framer-motion'
 import 'katex/dist/katex.min.css'
 import { InlineMath, BlockMath } from 'react-katex'
 import Link from 'next/link'
+import { sanitizeHtml } from '@/lib/sanitize'
 import { 
   Calculator, 
   Clock, 
@@ -133,7 +134,7 @@ export default function DMOPracticeClient({ initialSets = [], initialSettings = 
           icon={<ShieldCheck size={15} weight="bold" />}
           title={
             <>
-              <span dangerouslySetInnerHTML={{ __html: settings?.dmopractice_title }} />
+              <span dangerouslySetInnerHTML={{ __html: sanitizeHtml(settings?.dmopractice_title || '') }} />
               {settings?.dmopractice_subtitle && <span> {settings.dmopractice_subtitle}</span>}
             </>
           }

@@ -30,12 +30,28 @@ export default function DesmosCalculator() {
           expressionsTopbar: true
         })
 
-        // Pre-enter a helpful comment
-        calcRef.current.setExpression({ 
-          id: 'guide', 
-          type: 'text',
-          text: 'Use these boxes below to enter your math or use the graphing calculator.' 
+        // Pre-enter an empty expression ready for immediate equation entry
+        calcRef.current.setExpression({
+          id: 'expr-1',
+          latex: '',
         })
+
+        // Auto-open the on-screen math keypad so students can click & type equations immediately
+        setTimeout(() => {
+          const root = containerRef.current
+          if (!root) return
+          const showKeypadBtn =
+            root.querySelector('[aria-label="Show Keypad"]') ||
+            root.querySelector('.dcg-show-keypad-button') ||
+            root.querySelector('.dcg-keypad-btn')
+          if (showKeypadBtn && !root.querySelector('.dcg-keypad-expanded, .dcg-keys-container')) {
+            showKeypadBtn.click()
+          }
+          const firstExpr = root.querySelector('.dcg-expressionitem .dcg-math-field, .dcg-mq-editable-field')
+          if (firstExpr && typeof firstExpr.click === 'function') {
+            firstExpr.click()
+          }
+        }, 180)
         
         setLoaded(true)
       } catch (err) {

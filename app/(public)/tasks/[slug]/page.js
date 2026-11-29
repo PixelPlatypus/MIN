@@ -158,7 +158,10 @@ export default async function TaskDetailPage({ params }) {
           {/* Submission Guidance Callout */}
           <div className="p-6 sm:p-8 bg-secondary/25 dark:bg-white/5 rounded-3xl border border-secondary-dark/30 dark:border-secondary/20 space-y-4">
             <div>
-              <h4 className="text-base font-black text-primary-dark dark:text-white">🚀 How to Submit Your Completed Task</h4>
+              <h4 className="inline-flex items-center gap-2 text-base font-black text-primary-dark dark:text-white">
+                <Sparkle size={18} weight="duotone" className="text-primary dark:text-secondary shrink-0" />
+                How to Submit Your Completed Task
+              </h4>
               <p className="text-xs text-auto-secondary mt-1">
                 You can deliver your solution materials (Google Docs link, GitHub repository, Figma project, or PDF document) through either of these two methods:
               </p>

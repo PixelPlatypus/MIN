@@ -6,12 +6,12 @@ import Link from 'next/link'
 
 const programIcons = {
   'eta-campaigns': <Megaphone className="text-primary dark:text-secondary" />,
-  'jmoc': <Trophy className="text-cyan" />,
-  'm3-bootcamp': <Laptop className="text-purple" />,
-  'm³-bootcamp': <Laptop className="text-purple" />,
-  'women-in-mathematics': <GraduationCap className="text-coral" />,
-  'road-to-olympiad': <BookOpen className="text-orange" />,
-  'digital-content': <Users className="text-green" />,
+  'jmoc': <Trophy className="text-cyan-700 dark:text-cyan-300" />,
+  'm3-bootcamp': <Laptop className="text-purple-700 dark:text-purple-300" />,
+  'm³-bootcamp': <Laptop className="text-purple-700 dark:text-purple-300" />,
+  'women-in-mathematics': <GraduationCap className="text-rose-700 dark:text-rose-300" />,
+  'road-to-olympiad': <BookOpen className="text-amber-700 dark:text-amber-300" />,
+  'digital-content': <Users className="text-emerald-700 dark:text-emerald-300" />,
   'minspire': <Lightbulb className="text-primary dark:text-secondary" />,
 }
 
