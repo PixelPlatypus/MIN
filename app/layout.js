@@ -5,7 +5,7 @@ import { ClientProviders } from './providers'
 import { Analytics } from '@vercel/analytics/next'
 import { SpeedInsights } from '@vercel/speed-insights/next'
 import SitePreloader from '@/components/shared/SitePreloader'
-import { SITE_URL, SITE_DESCRIPTION, SITE_SHORT_DESCRIPTION, SITE_SUMMARY, SOCIAL_LINKS } from '@/lib/site'
+import { SITE_URL, SITE_NAME, SITE_DESCRIPTION, SITE_SHORT_DESCRIPTION, SITE_SUMMARY, SITE_KEYWORDS, SITE_ALTERNATE_NAMES, SOCIAL_LINKS, ORG_CONTACT } from '@/lib/site'
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -27,18 +27,13 @@ export const metadata = {
   metadataBase: new URL(BASE_URL),
   title: {
     template: '%s | MIN Nepal',
-    default: 'Mathematics Initiatives in Nepal (MIN)'
+    default: 'Mathematics Initiatives in Nepal (MIN Nepal)'
   },
   description: SITE_DESCRIPTION,
-  keywords: [
-    'Mathematics Initiatives in Nepal', 'MIN Nepal', 'Maths education Nepal',
-    'Accessible mathematics Nepal', 'Learn maths Nepal', 'Mathematics for students Nepal',
-    'Mathmagicians', 'Math Olympiad Nepal', 'Math workshops Nepal', 'STEM Nepal',
-    'HundrED 2025', 'Road to Olympiad', 'DMO Nepal'
-  ],
-  authors: [{ name: 'Mathematics Initiatives in Nepal', url: BASE_URL }],
-  creator: 'MIN Team',
-  publisher: 'Mathematics Initiatives in Nepal',
+  keywords: SITE_KEYWORDS,
+  authors: [{ name: SITE_NAME, url: BASE_URL }],
+  creator: 'MIN Nepal Team',
+  publisher: SITE_NAME,
   category: 'Education',
   classification: 'Non-profit Educational Organization',
   formatDetection: {
@@ -77,46 +72,60 @@ export const metadata = {
     locale: 'en_NP',
     alternateLocale: ['en_US'],
     url: BASE_URL,
-    siteName: 'Mathematics Initiatives in Nepal',
-    title: 'Mathematics Initiatives in Nepal (MIN)',
+    siteName: 'Mathematics Initiatives in Nepal (MIN Nepal)',
+    title: 'Mathematics Initiatives in Nepal (MIN Nepal)',
     description: SITE_SHORT_DESCRIPTION,
-    images: [
-      {
-        url: '/images/og-default.png',
-        width: 1200,
-        height: 630,
-        alt: 'Mathematics Initiatives in Nepal (MIN)',
-      },
-    ],
   },
   twitter: {
     card: 'summary_large_image',
     site: '@minnepal',
     creator: '@minnepal',
-    title: 'Mathematics Initiatives in Nepal (MIN)',
+    title: 'Mathematics Initiatives in Nepal (MIN Nepal)',
     description: SITE_SHORT_DESCRIPTION,
-    images: ['/images/og-default.png'],
   }
 }
 
 const orgJsonLd = {
   '@context': 'https://schema.org',
-  '@type': 'NGO',
-  name: 'Mathematics Initiatives in Nepal',
-  alternateName: 'MIN',
+  '@type': ['NGO', 'EducationalOrganization'],
+  '@id': `${BASE_URL}/#organization`,
+  name: SITE_NAME,
+  alternateName: SITE_ALTERNATE_NAMES,
   url: BASE_URL,
-  logo: `${BASE_URL}/images/logo.png`,
+  logo: {
+    '@type': 'ImageObject',
+    url: `${BASE_URL}/images/logo.png`,
+  },
   description: SITE_SUMMARY,
-  foundingDate: '2020',
+  foundingDate: ORG_CONTACT.foundingDate,
+  nonprofitStatus: 'NonprofitType',
+  areaServed: {
+    '@type': 'Country',
+    name: 'Nepal',
+  },
   address: {
     '@type': 'PostalAddress',
-    addressLocality: 'Kathmandu',
-    addressCountry: 'NP',
+    addressLocality: ORG_CONTACT.addressLocality,
+    addressCountry: ORG_CONTACT.addressCountry,
+  },
+  contactPoint: {
+    '@type': 'ContactPoint',
+    email: ORG_CONTACT.email,
+    contactType: 'general inquiry',
+    availableLanguage: ['English', 'Nepali'],
   },
   sameAs: SOCIAL_LINKS,
-  award: 'HundrED Top 100 Global Education Innovations 2025',
-  email: 'contact@mathsinitiatives.org.np',
-  knowsAbout: ['Mathematics education', 'Mathematics accessibility', 'Math Olympiad training', 'Mathematics workshops', 'STEM education in Nepal'],
+  award: ORG_CONTACT.award,
+  email: ORG_CONTACT.email,
+  knowsAbout: [
+    'Mathematics education',
+    'Mathematics accessibility',
+    'Math Olympiad training',
+    'District-level Mathematics Olympiad (DMO)',
+    'Road to Olympiad (RTO)',
+    'Mathematics workshops',
+    'STEM education in Nepal',
+  ],
 }
 
 export default function RootLayout({ children }) {

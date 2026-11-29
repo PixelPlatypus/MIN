@@ -1,10 +1,13 @@
 export const metadata = {
-  title: 'Events',
-  description: 'Upcoming MIN workshops, competitions and other mathematics events across Nepal.',
+  title: 'Events & Workshops',
+  description: 'Upcoming and past MIN Nepal workshops, math competitions, camps, and community mathematics events across Nepal.',
+  keywords: ['MIN Nepal Events', 'Math Workshops Nepal', 'Math Competitions Nepal', 'Mathematics Initiatives in Nepal Events'],
   openGraph: {
-    title: 'Events | MIN',
-    description: 'Upcoming MIN workshops, competitions and other mathematics events across Nepal.',
-  }
+    title: 'Events & Workshops | MIN Nepal',
+    url: '/events',
+    description: 'Upcoming MIN Nepal workshops, competitions and other mathematics events across Nepal.',
+  },
+  alternates: { canonical: '/events' },
 }
 
 export default function Layout({ children }) {

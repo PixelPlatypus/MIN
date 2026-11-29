@@ -90,5 +90,18 @@ export default async function sitemap() {
     priority: 0.5,
   }))
 
-  return [...staticRoutes, ...eventRoutes, ...contentRoutes, ...teamRoutes, ...taskRoutes]
+  // Dynamic: published DMO practice sets
+  const { data: practiceSets } = await supabase
+    .from('practice_sets')
+    .select('id, updated_at, created_at')
+    .eq('is_published', true)
+
+  const practiceRoutes = (practiceSets || []).map(p => ({
+    url: `${BASE_URL}/dmopractice/${p.id}`,
+    lastModified: p.updated_at || p.created_at || undefined,
+    changeFrequency: 'weekly',
+    priority: 0.7,
+  }))
+
+  return [...staticRoutes, ...eventRoutes, ...contentRoutes, ...teamRoutes, ...taskRoutes, ...practiceRoutes]
 }

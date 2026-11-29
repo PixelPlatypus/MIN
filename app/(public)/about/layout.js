@@ -5,10 +5,9 @@ export const metadata = {
   description: 'Mathematics Initiatives in Nepal (MIN) is a nonprofit making mathematics accessible and fun for every student in Nepal, and teaching it as a tool for life.',
   keywords: ['About MIN Nepal', 'Mathematics Initiatives in Nepal', 'Accessible mathematics Nepal', 'Maths education Nepal', 'Mathmagicians', 'HundrED 2025 Nepal'],
   openGraph: {
-    title: 'About MIN | Mathematics Initiatives in Nepal',
+    title: 'About MIN Nepal | Mathematics Initiatives in Nepal',
     url: '/about',
     description: 'Making mathematics accessible and fun for every student in Nepal, and teaching it as a tool for life.',
-    images: [{ url: '/images/og-default.png', width: 1200, height: 630, alt: 'About MIN — Mathematics Initiatives in Nepal' }],
   },
   alternates: { canonical: '/about' },
 }
