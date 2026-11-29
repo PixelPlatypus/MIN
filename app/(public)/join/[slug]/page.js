@@ -377,7 +377,7 @@ export default function DynamicFormPage() {
                              </div>
                              {formData[field.label] && (
                                <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-300 break-all px-4 bg-emerald-500/5 py-1.5 rounded-lg border border-emerald-500/20">
-                                 ✓ Attached: {formData[field.label].split('/').pop()}
+                                <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} weight="fill" /> Attached: {formData[field.label].split('/').pop()}</span>
                                 </p>
                              )}
                           </div>

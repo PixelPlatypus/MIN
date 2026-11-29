@@ -1,10 +1,13 @@
 'use client'
 import { useState, useEffect } from 'react'
+import { usePathname } from 'next/navigation'
 import { m, AnimatePresence } from 'framer-motion'
 import { ArrowUp } from '@phosphor-icons/react'
 
 export default function ScrollToTop() {
   const [isVisible, setIsVisible] = useState(false)
+  const pathname = usePathname()
+  const isExamRoute = pathname?.startsWith('/exam/') || (pathname?.startsWith('/dmopractice/') && pathname !== '/dmopractice')
 
   useEffect(() => {
     const toggleVisibility = () => {
@@ -18,6 +21,8 @@ export default function ScrollToTop() {
     window.addEventListener('scroll', toggleVisibility, { passive: true })
     return () => window.removeEventListener('scroll', toggleVisibility)
   }, [])
+
+  if (isExamRoute) return null
 
   const scrollToTop = () => {
     window.scrollTo({

@@ -29,7 +29,8 @@ import {
   Calculator,
   Envelope,
   CircleNotch,
-  ClipboardText
+  ClipboardText,
+  ShieldCheck
 } from '@phosphor-icons/react'
 
 const navGroups = [
@@ -70,6 +71,7 @@ const navGroups = [
       { name: 'Events', href: '/admin/events', icon: <Calendar size={20} />, roles: ['ADMIN', 'SUPER_ADMIN', 'MANAGER', 'WEBSITE_MANAGER', 'WRITER', 'HR'] },
       { name: 'Certificates', href: '/admin/certificates', icon: <Trophy size={20} />, roles: ['ADMIN', 'SUPER_ADMIN', 'MANAGER', 'WEBSITE_MANAGER', 'HR'] },
       { name: 'DMO Practice', href: '/admin/dmopractice', icon: <Calculator size={20} />, roles: ['ADMIN', 'SUPER_ADMIN', 'WEBSITE_MANAGER', 'WRITER'] },
+      { name: 'Real Exams', href: '/admin/exams', icon: <ShieldCheck size={20} />, roles: ['ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'WEBSITE_MANAGER'] },
       { name: 'Team', href: '/admin/team', icon: <Users size={20} />, roles: ['ADMIN', 'SUPER_ADMIN', 'MANAGER', 'WEBSITE_MANAGER', 'HR'] },
       { name: 'Gallery', href: '/admin/gallery', icon: <ImageIcon size={20} />, roles: ['ADMIN', 'SUPER_ADMIN', 'MANAGER', 'WEBSITE_MANAGER', 'HR'] }
     ]

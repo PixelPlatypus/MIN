@@ -284,8 +284,8 @@ export default function AdminCertificatesPage() {
                               <span className={`text-[9px] font-bold uppercase tracking-widest w-fit px-2 py-0.5 rounded ${cert.is_visible ? 'bg-primary/10 text-primary' : 'bg-text-tertiary/10 text-auto-tertiary'}`}>
                                 {cert.is_visible ? 'Visible' : 'Hidden'}
                               </span>
-                              <span className={`text-[9px] font-semibold tracking-wide w-fit ${cert.email_sent ? 'text-green' : 'text-auto-tertiary'}`}>
-                                {cert.email_sent ? '✓ Email Sent' : '✗ Not Emailed'}
+                              <span className={`inline-flex items-center gap-1 text-[9px] font-semibold tracking-wide w-fit ${cert.email_sent ? 'text-emerald-700 dark:text-emerald-300' : 'text-auto-tertiary'}`}>
+                                {cert.email_sent ? <><CheckCircle size={11} weight="fill" /> Email Sent</> : <><X size={11} weight="bold" /> Not Emailed</>}
                               </span>
                             </div>
                           </td>
