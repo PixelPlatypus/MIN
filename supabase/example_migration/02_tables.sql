@@ -357,3 +357,45 @@ CREATE TABLE public.popup_notices (
     target_pages TEXT[] DEFAULT '{}',
     created_at TIMESTAMPTZ DEFAULT NOW()
 );
+
+-- REAL EXAMS & SUBMISSIONS
+CREATE TABLE public.exams (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug TEXT UNIQUE NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT,
+    time_limit INTEGER NOT NULL DEFAULT 60,
+    mode TEXT NOT NULL DEFAULT 'single_set' CHECK (mode IN ('single_set', 'mixed')),
+    source_set_ids UUID[] NOT NULL DEFAULT '{}',
+    question_count INTEGER,
+    shuffle_questions BOOLEAN DEFAULT TRUE,
+    allow_calculator BOOLEAN DEFAULT TRUE,
+    strict_anti_cheat BOOLEAN DEFAULT TRUE,
+    is_active BOOLEAN DEFAULT TRUE,
+    starts_at TIMESTAMPTZ NULL,
+    created_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE public.exam_submissions (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    exam_id UUID NOT NULL REFERENCES public.exams(id) ON DELETE CASCADE,
+    student_name TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    section TEXT,
+    question_ids UUID[] NOT NULL DEFAULT '{}',
+    answers JSONB NOT NULL DEFAULT '{}',
+    score INTEGER NOT NULL DEFAULT 0,
+    total_marks INTEGER NOT NULL DEFAULT 0,
+    correct_count INTEGER NOT NULL DEFAULT 0,
+    wrong_count INTEGER NOT NULL DEFAULT 0,
+    unanswered_count INTEGER NOT NULL DEFAULT 0,
+    time_taken_seconds INTEGER NOT NULL DEFAULT 0,
+    is_security_breach BOOLEAN DEFAULT FALSE,
+    breach_reason TEXT,
+    security_events JSONB DEFAULT '[]',
+    is_auto_submitted BOOLEAN DEFAULT FALSE,
+    started_at TIMESTAMPTZ DEFAULT NOW(),
+    submitted_at TIMESTAMPTZ DEFAULT NOW()
+);

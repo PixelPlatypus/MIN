@@ -117,5 +117,28 @@ CREATE POLICY "Admin manage reminders" ON public.intake_reminders FOR ALL USING 
 CREATE POLICY "Public read gallery" ON public.gallery FOR SELECT USING (TRUE);
 CREATE POLICY "Admin/Manager manage gallery" ON public.gallery FOR ALL USING (public.is_admin_or_manager());
 
+-- Real Exams & Submissions
+ALTER TABLE public.exams ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.exam_submissions ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Admin/WebsiteManager manage exams" ON public.exams FOR ALL USING (
+    EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role IN ('ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'WEBSITE_MANAGER')
+    )
+);
+CREATE POLICY "Admin/WebsiteManager read exam submissions" ON public.exam_submissions FOR SELECT USING (
+    EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role IN ('ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'WEBSITE_MANAGER')
+    )
+);
+CREATE POLICY "Admin/WebsiteManager delete exam submissions" ON public.exam_submissions FOR DELETE USING (
+    EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role IN ('ADMIN', 'SUPER_ADMIN', 'SYSTEM_ADMIN', 'WEBSITE_MANAGER')
+    )
+);
+
 -- Final Notify
 NOTIFY pgrst, 'reload schema';
