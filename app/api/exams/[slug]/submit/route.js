@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/server'
+import { rateLimit } from '@/lib/rateLimit'
 
 const IS_PROD = process.env.NODE_ENV === 'production'
 const COOLDOWN_SECONDS = IS_PROD ? 20 * 60 : 30
@@ -10,6 +11,9 @@ function getCooldownCookieName(slug) {
 }
 
 export async function POST(request, { params }) {
+  const limited = await rateLimit(request, { requests: 10, window: '1m' })
+  if (limited) return NextResponse.json({ error: 'Too many submission attempts. Please wait a moment.' }, { status: 429 })
+
   const { slug } = await params
 
   const holdCookie = request.cookies.get(getCooldownCookieName(slug))?.value

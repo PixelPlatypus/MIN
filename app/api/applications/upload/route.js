@@ -29,6 +29,9 @@ export async function POST(request) {
     }
 
     const buffer = Buffer.from(await file.arrayBuffer())
+    if (buffer.subarray(0, 5).toString('ascii') !== '%PDF-') {
+      return Response.json({ error: 'Invalid PDF file signature.' }, { status: 400 })
+    }
     const adminSupabase = await createAdminClient()
     
     const sanitizedBaseName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_')
@@ -55,7 +58,7 @@ export async function POST(request) {
     if (process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_CLOUD_NAME !== 'test') {
       try {
         const { url } = await uploadToCloudinary(buffer, { 
-          folder: `min-website/applications/${category}`, 
+          folder: `min-website/applications/${safeCategory}`, 
           resource_type: 'raw' 
         })
         finalUrl = url
@@ -71,9 +74,6 @@ export async function POST(request) {
 
   } catch (error) {
     console.error('Public Application Upload Error:', error)
-    return Response.json({ 
-      error: 'Upload failed', 
-      details: error.message 
-    }, { status: 500 })
+    return Response.json({ error: 'Upload failed' }, { status: 500 })
   }
 }
