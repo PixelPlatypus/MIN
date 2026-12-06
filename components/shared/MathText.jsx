@@ -77,6 +77,24 @@ function tokenise(text) {
   return tokens
 }
 
+function renderRichPlainText(text, keyPrefix) {
+  // Parse **bold** and `code` inside non-math text segments safely
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g)
+  return parts.map((part, i) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={`${keyPrefix}-b-${i}`} className="font-bold">{part.slice(2, -2)}</strong>
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={`${keyPrefix}-c-${i}`} className="px-1.5 py-0.5 rounded bg-black/5 dark:bg-white/10 font-mono text-[0.9em] font-semibold">
+          {part.slice(1, -1)}
+        </code>
+      )
+    }
+    return <span key={`${keyPrefix}-t-${i}`}>{part}</span>
+  })
+}
+
 export default function MathText({ text, className = '', block = false }) {
   if (!text && text !== 0) return null
   const str = String(text)
@@ -85,11 +103,11 @@ export default function MathText({ text, className = '', block = false }) {
   if (tokens.length === 0) return null
 
   return (
-    <span className={className}>
+    <span className={`whitespace-pre-line ${className}`.trim()}>
       {tokens.map((tok, idx) => {
         if (tok.type === 'block') return safeBlock(tok.value, idx)
         if (tok.type === 'inline') return safeInline(tok.value, idx)
-        return <span key={idx}>{tok.value}</span>
+        return <span key={idx}>{renderRichPlainText(tok.value, idx)}</span>
       })}
     </span>
   )
