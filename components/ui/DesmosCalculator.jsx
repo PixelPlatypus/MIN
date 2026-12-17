@@ -18,7 +18,8 @@ export default function DesmosCalculator() {
         }
         
         // We use GraphingCalculator because the user expects a graph.
-        // It also includes scientific evaluation features.
+        // Disable images, folders, and external links so students cannot open OS file pickers
+        // or popups that steal window focus during exams, while keeping tables & expressions active.
         calcRef.current = window.Desmos.GraphingCalculator(containerRef.current, {
           fontSize: 14,
           autosize: true,
@@ -27,7 +28,10 @@ export default function DesmosCalculator() {
           expressions: true,
           settingsMenu: false, // Keep it clean for exams
           zoomButtons: true,
-          expressionsTopbar: true
+          expressionsTopbar: true,
+          images: false,
+          folders: false,
+          links: false,
         })
 
         // Pre-enter an empty expression ready for immediate equation entry
@@ -77,7 +81,37 @@ export default function DesmosCalculator() {
   }, [resolvedTheme])
 
   useEffect(() => {
+    const root = containerRef.current
+    if (!root) return
+
+    // Belt-and-suspenders guard: block any file picker / image / folder trigger inside Desmos
+    // so an OS file dialog can never steal focus and trigger an exam security breach.
+    const blockDisallowed = (e) => {
+      const target = e.target
+      if (!target || typeof target.closest !== 'function') return
+      if (
+        target.matches?.('input[type="file"]') ||
+        target.closest?.('.dcg-add-image-btn, .dcg-add-folder-btn, [aria-label*="Image" i], [aria-label*="Folder" i], a[href]')
+      ) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    const blockFileDrop = (e) => {
+      if (e.dataTransfer?.files?.length) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    root.addEventListener('click', blockDisallowed, true)
+    root.addEventListener('dragover', blockFileDrop, true)
+    root.addEventListener('drop', blockFileDrop, true)
     return () => {
+      root.removeEventListener('click', blockDisallowed, true)
+      root.removeEventListener('dragover', blockFileDrop, true)
+      root.removeEventListener('drop', blockFileDrop, true)
       if (calcRef.current) {
         calcRef.current.destroy()
       }
@@ -85,7 +119,14 @@ export default function DesmosCalculator() {
   }, [])
 
   return (
-    <div className="w-full h-full relative bg-white dark:bg-[#0A0A0B] overflow-hidden">
+    <div className="w-full h-full relative bg-white dark:bg-[#0A0A0B] overflow-hidden desmos-exam-safe">
+      <style jsx global>{`
+        .desmos-exam-safe .dcg-add-image-btn,
+        .desmos-exam-safe .dcg-add-folder-btn,
+        .desmos-exam-safe input[type="file"] {
+          display: none !important;
+        }
+      `}</style>
       {!loaded && (
         <div className="absolute inset-0 flex flex-col items-center justify-center bg-slate-50 dark:bg-slate-900 z-10">
           <Loader2 className="w-8 h-8 animate-spin text-primary" />

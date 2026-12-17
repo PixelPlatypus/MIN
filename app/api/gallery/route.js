@@ -1,12 +1,14 @@
-import { createClient, createAdminClient } from '@/lib/supabase/server'
+import { createClient, createPublicClient, createAdminClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 
 export async function GET(request) {
-  const supabase = await createClient()
   const { searchParams } = new URL(request.url)
   const album = searchParams.get('album')
   const tag = searchParams.get('tag')
+  const fresh = searchParams.has('fresh')
+
+  const supabase = fresh ? await createClient() : createPublicClient()
 
   let query = supabase
     .from('gallery')
@@ -28,7 +30,12 @@ export async function GET(request) {
     return Response.json({ error: error.message }, { status: 500 })
   }
 
-  return Response.json(data)
+  return Response.json(
+    data,
+    fresh
+      ? { headers: { 'Cache-Control': 'no-store' } }
+      : { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }
+  )
 }
 
 export async function POST(request) {

@@ -1,9 +1,11 @@
 'use client'
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import dynamic from 'next/dynamic'
 import { m, AnimatePresence } from 'framer-motion'
 import { useParams } from 'next/navigation'
 import { useTheme } from 'next-themes'
-import DesmosCalculator from '@/components/ui/DesmosCalculator'
+const DesmosCalculator = dynamic(() => import('@/components/ui/DesmosCalculator'), { ssr: false })
 import { startExamTour } from '@/lib/examTour'
 import { useExamSecurity } from '@/components/shared/useExamSecurity'
 import FullscreenExitWarningModal from '@/components/shared/FullscreenExitWarningModal'
@@ -116,6 +118,7 @@ export default function RealExamInterface() {
   const [grade, setGrade] = useState('')
   const [section, setSection] = useState('')
   const [hasStarted, setHasStarted] = useState(false)
+  const [startingExam, setStartingExam] = useState(false)
   const [startedAt, setStartedAt] = useState(null)
 
   // Exam state
@@ -124,6 +127,7 @@ export default function RealExamInterface() {
   const [answers, setAnswers] = useState({})
   const [timeLeft, setTimeLeft] = useState(0)
   const [submitting, setSubmitting] = useState(false)
+  const [submitPhase, setSubmitPhase] = useState(null) // null | 'saving' | 'retrying' | 'offline'
   const [receipt, setReceipt] = useState(null)
 
   // UI state
@@ -135,6 +139,7 @@ export default function RealExamInterface() {
   const [zoomedImage, setZoomedImage] = useState(null)
   const [isTourActive, setIsTourActive] = useState(false)
   const [showFullscreenWarning, setShowFullscreenWarning] = useState(false)
+  const [focusWarningReason, setFocusWarningReason] = useState(null)
   const [isResizing, setIsResizing] = useState(false)
   const [cooldownUntil, setCooldownUntil] = useState(null)
   const [cooldownSeconds, setCooldownSeconds] = useState(0)
@@ -142,13 +147,22 @@ export default function RealExamInterface() {
   const [lockSeconds, setLockSeconds] = useState(0)
 
   const submitLockRef = useRef(false)
+  const attemptUuidRef = useRef(null)
+  const lastSubmitArgsRef = useRef({})
   const startTimeMsRef = useRef(null)
   const answersRef = useRef({})
   const serverOffsetMsRef = useRef(0)
 
   useEffect(() => {
     answersRef.current = answers
-  }, [answers])
+    if (hasStarted && !receipt && typeof window !== 'undefined') {
+      try {
+        localStorage.setItem(`min_exam_draft_${slug}`, JSON.stringify(answers))
+      } catch {
+        // Ignore quota errors
+      }
+    }
+  }, [answers, hasStarted, receipt, slug])
 
   const fetchExam = useCallback(async ({ silent = false } = {}) => {
     if (!silent) {
@@ -225,7 +239,9 @@ export default function RealExamInterface() {
     }
     tick()
     const tickId = setInterval(tick, 1000)
-    const pollId = setInterval(() => fetchExam({ silent: true }), 5000)
+    // Add slight jitter to poll interval so waiting students don't all hit the server at the exact same ms
+    const pollDelay = 5000 + Math.floor(Math.random() * 2000)
+    const pollId = setInterval(() => fetchExam({ silent: true }), pollDelay)
     return () => {
       clearInterval(tickId)
       clearInterval(pollId)
@@ -278,44 +294,86 @@ export default function RealExamInterface() {
   } = {}) => {
     if (submitLockRef.current || receipt) return
     submitLockRef.current = true
+    lastSubmitArgsRef.current = { auto, securityBreach, breachReason, securityEvents }
     setSubmitting(true)
+    setSubmitPhase('saving')
     setShowSubmitModal(false)
 
     const taken = startTimeMsRef.current
       ? Math.max(0, Math.floor((Date.now() - startTimeMsRef.current) / 1000))
       : 0
 
+    if (!attemptUuidRef.current && typeof crypto !== 'undefined' && crypto.randomUUID) {
+      attemptUuidRef.current = crypto.randomUUID()
+    }
+
+    const payload = JSON.stringify({
+      client_submission_id: attemptUuidRef.current,
+      student_name: studentName.trim(),
+      grade,
+      section: section.trim() || null,
+      question_ids: questions.map(q => q.id),
+      answers: answersRef.current,
+      time_taken_seconds: taken,
+      is_security_breach: securityBreach,
+      breach_reason: breachReason,
+      security_events: securityEvents,
+      is_auto_submitted: auto,
+      started_at: startedAt,
+    })
+
+    const MAX_RETRIES = 3
+
     try {
-      const res = await fetch(`/api/exams/${slug}/submit`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          student_name: studentName.trim(),
-          grade,
-          section: section.trim() || null,
-          question_ids: questions.map(q => q.id),
-          answers: answersRef.current,
-          time_taken_seconds: taken,
-          is_security_breach: securityBreach,
-          breach_reason: breachReason,
-          security_events: securityEvents,
-          is_auto_submitted: auto,
-          started_at: startedAt,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Submission failed')
-      if (data.cooldown_until && typeof window !== 'undefined') {
-        localStorage.setItem(`min_exam_cooldown_${slug}`, String(data.cooldown_until))
-        setCooldownUntil(data.cooldown_until)
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          const res = await fetch(`/api/exams/${slug}/submit`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload,
+          })
+          const data = await res.json().catch(() => ({}))
+
+          // Retry transient burst / server errors with exponential backoff + jitter
+          if ((res.status === 429 && data.code !== 'COOLDOWN_ACTIVE') || res.status >= 500) {
+            if (attempt < MAX_RETRIES) {
+              setSubmitPhase('retrying')
+              const retryAfterMs = Number(res.headers.get('Retry-After')) * 1000 || 0
+              const backoffMs = Math.max(retryAfterMs, 600 * Math.pow(2, attempt)) + Math.floor(Math.random() * 500)
+              await new Promise(r => setTimeout(r, backoffMs))
+              continue
+            }
+          }
+
+          if (!res.ok) throw new Error(data.error || 'Submission failed')
+
+          if (typeof window !== 'undefined') {
+            localStorage.removeItem(`min_exam_draft_${slug}`)
+            if (data.cooldown_until) {
+              localStorage.setItem(`min_exam_cooldown_${slug}`, String(data.cooldown_until))
+              setCooldownUntil(data.cooldown_until)
+            }
+          }
+          setSubmitPhase(null)
+          setReceipt(data)
+          if (document.fullscreenElement && document.exitFullscreen) {
+            document.exitFullscreen().catch(() => {})
+          }
+          return
+        } catch (err) {
+          const isNetworkErr = err instanceof TypeError || /network|fetch/i.test(err?.message || '')
+          if (isNetworkErr && attempt < MAX_RETRIES) {
+            setSubmitPhase('retrying')
+            const backoffMs = 700 * Math.pow(2, attempt) + Math.floor(Math.random() * 500)
+            await new Promise(r => setTimeout(r, backoffMs))
+            continue
+          }
+          throw err
+        }
       }
-      setReceipt(data)
-      if (document.fullscreenElement && document.exitFullscreen) {
-        document.exitFullscreen().catch(() => {})
-      }
-    } catch (e) {
+    } catch {
       submitLockRef.current = false
-      alert(`Error submitting exam: ${e.message}`)
+      setSubmitPhase('offline')
     } finally {
       setSubmitting(false)
     }
@@ -324,10 +382,12 @@ export default function RealExamInterface() {
   const { getEvents, requestFullscreen } = useExamSecurity({
     active: hasStarted && !receipt,
     strict: exam?.strict_anti_cheat !== false,
-    paused: isTourActive,
+    paused: isTourActive || showFullscreenWarning || Boolean(focusWarningReason),
     onFullscreenExit: () => setShowFullscreenWarning(true),
+    onFocusWarning: (reason) => setFocusWarningReason(reason),
     onBreach: (reason, events) => {
       setShowFullscreenWarning(false)
+      setFocusWarningReason(null)
       submitExam({
         auto: true,
         securityBreach: true,
@@ -346,10 +406,16 @@ export default function RealExamInterface() {
     return () => clearInterval(timer)
   }, [hasStarted, receipt])
 
-  // Auto-submit cleanly when timer reaches 0 (never inside setState updater)
+  // Auto-submit cleanly when timer reaches 0 with 0-2.5s jitter to prevent thundering-herd spikes
   useEffect(() => {
     if (hasStarted && !receipt && timeLeft === 0 && !submitLockRef.current) {
-      submitExam({ auto: true, securityEvents: getEvents() })
+      const jitterMs = Math.floor(Math.random() * 2500)
+      const t = setTimeout(() => {
+        if (!submitLockRef.current) {
+          submitExam({ auto: true, securityEvents: getEvents() })
+        }
+      }, jitterMs)
+      return () => clearTimeout(t)
     }
   }, [hasStarted, receipt, timeLeft, submitExam, getEvents])
 
@@ -392,9 +458,9 @@ export default function RealExamInterface() {
     })
   }
 
-  function handleStartExam(e) {
+  async function handleStartExam(e) {
     e.preventDefault()
-    if (lockedUntil || questions.length === 0) return
+    if (lockedUntil || questions.length === 0 || startingExam) return
     const err = validateFullName(studentName)
     if (err) {
       setNameError(err)
@@ -402,9 +468,41 @@ export default function RealExamInterface() {
     }
     if (!grade.trim()) return
     setNameError('')
-    setStudentName(studentName.trim().replace(/\s+/g, ' '))
-    startTimeMsRef.current = Date.now()
-    setStartedAt(new Date().toISOString())
+    const cleanName = studentName.trim().replace(/\s+/g, ' ')
+    setStudentName(cleanName)
+    setStartingExam(true)
+
+    let serverStartedAt = new Date().toISOString()
+    try {
+      const res = await fetch(`/api/exams/${slug}/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ student_name: cleanName, grade: grade.trim() }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.status === 429 && data.code === 'COOLDOWN_ACTIVE' && data.cooldown_until) {
+        if (typeof window !== 'undefined') {
+          localStorage.setItem(`min_exam_cooldown_${slug}`, String(data.cooldown_until))
+        }
+        setCooldownUntil(data.cooldown_until)
+        setCooldownSeconds(Math.max(1, Math.ceil((data.cooldown_until - Date.now()) / 1000)))
+        setStartingExam(false)
+        return
+      }
+      if (res.ok && data.started_at) {
+        serverStartedAt = data.started_at
+        if (typeof data.remaining_seconds === 'number') {
+          setTimeLeft(data.remaining_seconds)
+        }
+      }
+    } catch {
+      // Non-fatal network glitch: proceed with local timer
+    } finally {
+      setStartingExam(false)
+    }
+
+    startTimeMsRef.current = new Date(serverStartedAt).getTime()
+    setStartedAt(serverStartedAt)
     setHasStarted(true)
     if (exam?.strict_anti_cheat !== false) {
       requestFullscreen()
@@ -722,7 +820,7 @@ export default function RealExamInterface() {
 
             <button
               type="submit"
-              disabled={Boolean(lockedUntil) || questions.length === 0}
+              disabled={Boolean(lockedUntil) || questions.length === 0 || startingExam}
               className="w-full h-12 rounded-md bg-primary hover:bg-primary/90 text-white dark:bg-secondary dark:hover:bg-secondary/90 dark:text-primary-dark font-black text-sm flex items-center justify-center gap-2 shadow-lg shadow-primary/20 dark:shadow-secondary/15 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
             >
               {lockedUntil ? (
@@ -730,6 +828,8 @@ export default function RealExamInterface() {
                   <Lock size={16} weight="bold" />
                   <span>Waiting for Exam to Start...</span>
                 </>
+              ) : startingExam ? (
+                <span>Starting Exam...</span>
               ) : (
                 <>
                   <span>Start Real Exam</span>
@@ -800,6 +900,80 @@ export default function RealExamInterface() {
           submitExam({ auto: false, securityEvents: getEvents() })
         }}
       />
+
+      {focusWarningReason && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[350] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+          <div className="bg-white dark:bg-primary-dark border border-amber-500/30 rounded-2xl p-6 sm:p-8 max-w-md w-full shadow-2xl space-y-5 text-center">
+            <div className="w-16 h-16 rounded-2xl mx-auto bg-amber-500/15 text-amber-500 flex items-center justify-center">
+              <AlertTriangle size={34} weight="fill" />
+            </div>
+            <div className="space-y-2">
+              <span className="inline-block px-3 py-1 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-300 text-[11px] font-black uppercase tracking-wider">
+                Warning 1 of 1
+              </span>
+              <h3 className="text-xl font-black tracking-tight text-dynamic">
+                Stay on the Exam Window
+              </h3>
+              <p className="text-xs sm:text-sm text-auto-secondary leading-relaxed">
+                Your exam window briefly lost focus (for example, an accidental click, notification, or tab switch).
+                This is your <strong>only warning</strong> — leaving the exam window again will automatically submit your exam.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={async () => {
+                setFocusWarningReason(null)
+                await requestFullscreen()
+              }}
+              className="w-full h-11 rounded-md bg-primary hover:bg-primary/90 text-white dark:bg-secondary dark:hover:bg-secondary/90 dark:text-primary-dark font-black text-sm flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer"
+            >
+              Return to Exam &amp; Continue
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {submitPhase && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+          <div className="bg-white dark:bg-primary-dark rounded-3xl p-7 sm:p-9 max-w-md w-full border border-primary/15 dark:border-white/15 shadow-2xl text-center space-y-5">
+            <div className="w-16 h-16 rounded-2xl mx-auto flex items-center justify-center bg-primary/10 dark:bg-secondary/15 text-primary dark:text-secondary">
+              {submitPhase === 'offline' ? <ShieldCheck size={34} weight="fill" /> : <Send size={32} weight="fill" className="animate-pulse" />}
+            </div>
+            {submitPhase === 'saving' && (
+              <>
+                <h3 className="text-xl font-black tracking-tight">Saving Your Exam...</h3>
+                <p className="text-sm text-auto-secondary leading-relaxed">
+                  Please wait a moment and do not close this tab. Your answers are safely stored.
+                </p>
+              </>
+            )}
+            {submitPhase === 'retrying' && (
+              <>
+                <h3 className="text-xl font-black tracking-tight">Almost Done — Finishing Submission...</h3>
+                <p className="text-sm text-auto-secondary leading-relaxed">
+                  Many students are submitting right now. Your answers are safe and we are automatically completing your submission.
+                </p>
+              </>
+            )}
+            {submitPhase === 'offline' && (
+              <>
+                <h3 className="text-xl font-black tracking-tight">Your Answers Are Safe</h3>
+                <p className="text-sm text-auto-secondary leading-relaxed">
+                  We could not reach the server due to a brief network interruption, but all of your answers are safely saved on this device. Please check your internet connection and tap below.
+                </p>
+                <button
+                  onClick={() => submitExam(lastSubmitArgsRef.current)}
+                  className="btn-brand w-full"
+                >
+                  <Send size={16} weight="bold" /> Retry Submit
+                </button>
+              </>
+            )}
+          </div>
+        </div>,
+        document.body
+      )}
 
       {/* Mobile Navigator Drawer */}
       <AnimatePresence>

@@ -1115,9 +1115,26 @@ export default function ExamManager() {
                   <tbody className="divide-y divide-border/50 dark:divide-white/5">
                     {filteredSubmissions.map(sub => {
                       const pct = sub.total_marks > 0 ? Math.round((sub.score / sub.total_marks) * 100) : 0
+                      const normName = String(sub.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase()
+                      const normGrade = String(sub.grade || '').trim().toLowerCase()
+                      const attemptCount = submissions.filter(
+                        s =>
+                          String(s.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase() === normName &&
+                          String(s.grade || '').trim().toLowerCase() === normGrade
+                      ).length
                       return (
                         <tr key={sub.id} className="hover:bg-primary/[0.02] dark:hover:bg-white/[0.02]">
-                          <td className="py-3 pr-4 font-bold">{sub.student_name}</td>
+                          <td className="py-3 pr-4 font-bold">
+                            <span>{sub.student_name}</span>
+                            {attemptCount > 1 && (
+                              <span
+                                className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-black"
+                                title={`This student submitted ${attemptCount} times`}
+                              >
+                                Retake ({attemptCount}x)
+                              </span>
+                            )}
+                          </td>
                           <td className="py-3 px-3">
                             {sub.grade}{sub.section ? ` (${sub.section})` : ''}
                           </td>

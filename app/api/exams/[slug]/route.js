@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { createAdminClient } from '@/lib/supabase/server'
+import { getCachedExamBySlug, getCachedQuestionPool } from '@/lib/examCache'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,15 +18,15 @@ function getCooldownCookieName(slug) {
 
 export async function GET(request, { params }) {
   const { slug } = await params
-  const supabaseAdmin = await createAdminClient()
 
-  const { data: exam, error: examError } = await supabaseAdmin
-    .from('exams')
-    .select('id, slug, title, description, time_limit, mode, source_set_ids, question_count, shuffle_questions, allow_calculator, strict_anti_cheat, is_active, starts_at')
-    .eq('slug', slug)
-    .maybeSingle()
+  let exam
+  try {
+    exam = await getCachedExamBySlug(slug)
+  } catch (err) {
+    return NextResponse.json({ error: err.message }, { status: 500 })
+  }
 
-  if (examError || !exam) {
+  if (!exam) {
     return NextResponse.json({ error: 'Exam not found' }, { status: 404 })
   }
 
@@ -53,19 +53,41 @@ export async function GET(request, { params }) {
     return NextResponse.json({ error: 'This exam has no question sets configured.' }, { status: 404 })
   }
 
-  // Fetch questions from selected sets (works for both published and hidden sets)
-  // Explicitly omit correct_option and youtube_url so students cannot inspect answers via DevTools
-  const { data: questions, error: qError } = await supabaseAdmin
-    .from('practice_questions')
-    .select('id, set_id, question_text, option_a, option_b, option_c, option_d, image_url, marks, sort_order')
-    .in('set_id', exam.source_set_ids)
-    .order('sort_order', { ascending: true })
+  const startsAtMs = exam.starts_at ? new Date(exam.starts_at).getTime() : 0
+  if (startsAtMs > Date.now()) {
+    const lockedExam = {
+      id: exam.id,
+      slug: exam.slug,
+      title: exam.title,
+      description: exam.description,
+      time_limit: exam.time_limit,
+      mode: exam.mode,
+      allow_calculator: exam.allow_calculator,
+      strict_anti_cheat: exam.strict_anti_cheat,
+      total_questions: exam.question_count || 0,
+      starts_at: exam.starts_at || null,
+    }
+    return NextResponse.json(
+      {
+        exam: lockedExam,
+        questions: [],
+        locked_until: exam.starts_at,
+        server_now: new Date().toISOString(),
+      },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    )
+  }
 
-  if (qError) {
+  // Fetch cached questions from selected sets and strip correct_option before sending to client
+  let questions
+  try {
+    questions = await getCachedQuestionPool(exam.source_set_ids)
+  } catch (qError) {
     return NextResponse.json({ error: qError.message }, { status: 500 })
   }
 
-  let pool = questions || []
+  // Explicitly omit correct_option so students cannot inspect answers via DevTools
+  let pool = (questions || []).map(({ correct_option, ...safeQ }) => safeQ)
   if (exam.mode === 'mixed') {
     pool = shuffleArray(pool)
     if (exam.question_count && exam.question_count > 0) {
@@ -93,19 +115,6 @@ export async function GET(request, { params }) {
     strict_anti_cheat: exam.strict_anti_cheat,
     total_questions: pool.length,
     starts_at: exam.starts_at || null,
-  }
-
-  const startsAtMs = exam.starts_at ? new Date(exam.starts_at).getTime() : 0
-  if (startsAtMs > Date.now()) {
-    return NextResponse.json(
-      {
-        exam: safeExam,
-        questions: [],
-        locked_until: exam.starts_at,
-        server_now: new Date().toISOString(),
-      },
-      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
-    )
   }
 
   return NextResponse.json(

@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server'
 import { withRole } from '@/lib/rbac'
 import { createAdminClient } from '@/lib/supabase/server'
+import { drainSubmissionShards } from '@/lib/examQueue'
 
 export async function GET() {
   const { error: rbacError } = await withRole(['ADMIN', 'WEBSITE_MANAGER'])
   if (rbacError) return NextResponse.json({ error: rbacError.message }, { status: rbacError.status })
 
+  await drainSubmissionShards({ maxPerShard: 100 })
   const supabaseAdmin = await createAdminClient()
 
   const { data: submissions, error } = await supabaseAdmin

@@ -1,7 +1,7 @@
 import { createPublicClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
-import { revalidatePath } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 export async function GET(request) {
   // Admin screens pass ?fresh to skip the CDN copy; public pages share a 60s edge cache.
@@ -82,7 +82,8 @@ export async function PATCH(request) {
     })
   }
 
-  // Bust Next.js page cache so homepage/mission shows fresh image immediately
+  // Bust Next.js page + data cache so homepage/mission shows fresh settings immediately
+  revalidateTag('site-settings', { expire: 0 })
   revalidatePath('/', 'layout') // navbar/footer on every public page read settings
   revalidatePath('/admin/settings')
 

@@ -1,9 +1,11 @@
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createPublicClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 
-export async function GET() {
-  const supabase = await createClient()
+export async function GET(request) {
+  const { searchParams } = new URL(request.url)
+  const fresh = searchParams.has('fresh')
+  const supabase = fresh ? await createClient() : createPublicClient()
   const { data, error } = await supabase
     .from('timeline_events')
     .select('*')
@@ -13,7 +15,12 @@ export async function GET() {
     return Response.json({ error: error.message }, { status: 500 })
   }
 
-  return Response.json(data)
+  return Response.json(
+    data,
+    fresh
+      ? { headers: { 'Cache-Control': 'no-store' } }
+      : { headers: { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' } }
+  )
 }
 
 export async function POST(request) {

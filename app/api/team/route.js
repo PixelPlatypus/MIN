@@ -1,13 +1,18 @@
 // app/api/team/route.js
-import { createClient } from '@/lib/supabase/server'
+import { createClient, createPublicClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 
 export async function GET(request) {
-  const supabase = await createClient()
   const { searchParams } = new URL(request.url)
   const tenure = searchParams.get('tenure')
   const showRemoved = searchParams.get('all') === 'true'
+  const fresh = searchParams.has('fresh') || showRemoved
+
+  const supabase = fresh ? await createClient() : createPublicClient()
+  const cacheHeaders = fresh
+    ? { 'Cache-Control': 'no-store' }
+    : { 'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300' }
 
   let query = supabase
     .from('team_members')
@@ -27,10 +32,10 @@ export async function GET(request) {
   // Intelligent Tenure Propagation Logic (Server-side)
   if (tenure) {
     if (tenure === 'Alumni') {
-      return Response.json(data.filter(m => m.status === 'ALUMNI'))
+      return Response.json(data.filter(m => m.status === 'ALUMNI'), { headers: cacheHeaders })
     }
     if (tenure === 'Advisors') {
-      return Response.json(data.filter(m => m.is_advisor === true))
+      return Response.json(data.filter(m => m.is_advisor === true), { headers: cacheHeaders })
     }
 
     const filterYear = parseInt(tenure)
@@ -70,10 +75,10 @@ export async function GET(request) {
         return member
       })
 
-    return Response.json(filtered)
+    return Response.json(filtered, { headers: cacheHeaders })
   }
 
-  return Response.json(data)
+  return Response.json(data, { headers: cacheHeaders })
 }
 
 async function generateServerSlug(supabase, name, currentId = null, existingSlugs = []) {
@@ -194,5 +199,5 @@ export async function PATCH(request) {
     meta: { count: items.length }
   })
 
-  return Response.json(data)
+  return Response.json(data, { headers: cacheHeaders })
 }

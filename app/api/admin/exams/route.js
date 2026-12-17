@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { revalidateTag } from 'next/cache'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 import { createAdminClient } from '@/lib/supabase/server'
@@ -84,6 +85,9 @@ export async function POST(request) {
     meta: { title: data.title, slug: data.slug, mode: data.mode }
   })
 
+  revalidateTag('exams', { expire: 0 })
+  revalidateTag(`exam:${data.slug}`, { expire: 0 })
+
   return NextResponse.json(data)
 }
 
@@ -133,6 +137,9 @@ export async function PATCH(request) {
     meta: updates
   })
 
+  revalidateTag('exams', { expire: 0 })
+  if (data?.slug) revalidateTag(`exam:${data.slug}`, { expire: 0 })
+
   return NextResponse.json(data)
 }
 
@@ -168,6 +175,8 @@ export async function DELETE(request) {
     entity_type: 'exams',
     entity_id: id
   })
+
+  revalidateTag('exams', { expire: 0 })
 
   return NextResponse.json({ success: true })
 }

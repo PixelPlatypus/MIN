@@ -114,6 +114,8 @@ const nextConfig = {
       'framer-motion',
       'date-fns',
       'lodash',
+      'react-katex',
+      '@supabase/supabase-js',
     ],
   },
 }

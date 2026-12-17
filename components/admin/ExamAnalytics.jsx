@@ -172,6 +172,39 @@ export default function ExamAnalytics({ submissions = [], showExamColumn = false
       avgPct: g.pctSum / g.count,
     })).sort((a, b) => b.avgPct - a.avgPct)
 
+    // Repeat / Retake detection (grouped by exam + normalized student name + grade)
+    const attemptGroups = new Map()
+    filtered.forEach(s => {
+      const normName = String(s.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase()
+      const normGrade = String(s.grade || '').trim().toLowerCase()
+      const key = showExamColumn ? `${s.exam_id || ''}::${normName}::${normGrade}` : `${normName}::${normGrade}`
+      const list = attemptGroups.get(key) || []
+      list.push(s)
+      attemptGroups.set(key, list)
+    })
+
+    const attemptCountByKey = new Map()
+    const repeatAttempts = []
+    attemptGroups.forEach((list, key) => {
+      attemptCountByKey.set(key, list.length)
+      if (list.length > 1) {
+        const sorted = [...list].sort((a, b) => new Date(a.submitted_at) - new Date(b.submitted_at))
+        const first = sorted[0]
+        repeatAttempts.push({
+          key,
+          student_name: first.student_name,
+          grade: first.grade,
+          section: sorted.map(x => x.section).filter(Boolean).join(', ') || null,
+          exam_title: first.exam_title,
+          count: sorted.length,
+          attempts: sorted,
+          breachCount: sorted.filter(x => x.is_security_breach).length,
+          latestAt: sorted[sorted.length - 1].submitted_at,
+        })
+      }
+    })
+    repeatAttempts.sort((a, b) => b.count - a.count)
+
     return {
       n,
       meanPct,
@@ -193,8 +226,10 @@ export default function ExamAnalytics({ submissions = [], showExamColumn = false
       autoSubmits,
       breaches,
       gradeBreakdown,
+      attemptCountByKey,
+      repeatAttempts,
     }
-  }, [filtered])
+  }, [filtered, showExamColumn])
 
   if (!submissions.length) {
     return (
@@ -396,6 +431,67 @@ export default function ExamAnalytics({ submissions = [], showExamColumn = false
             </div>
           )}
 
+          {/* Repeat / Retake Attempts Detected */}
+          {stats.repeatAttempts.length > 0 && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/[0.06] dark:bg-amber-500/[0.08] p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h5 className="text-xs font-black uppercase tracking-wider text-amber-700 dark:text-amber-300 flex items-center gap-1.5">
+                  <Warning size={15} weight="fill" />
+                  Repeat / Retake Attempts Detected ({stats.repeatAttempts.length} student{stats.repeatAttempts.length === 1 ? '' : 's'})
+                </h5>
+                <span className="text-[11px] font-semibold text-amber-700/80 dark:text-amber-300/80">
+                  Same Name &amp; Grade submitted multiple times
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-amber-500/20 text-amber-800/80 dark:text-amber-200/80 uppercase tracking-wider text-[10px]">
+                      <th className="py-2 pr-3">Student</th>
+                      {showExamColumn && <th className="py-2 px-3">Exam</th>}
+                      <th className="py-2 px-3">Grade / Sec</th>
+                      <th className="py-2 px-3">Attempts</th>
+                      <th className="py-2 px-3">Scores (Chronological)</th>
+                      <th className="py-2 pl-3 text-right">Latest Submission</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-amber-500/15">
+                    {stats.repeatAttempts.map(r => (
+                      <tr key={r.key}>
+                        <td className="py-2.5 pr-3 font-bold text-dynamic">{r.student_name}</td>
+                        {showExamColumn && <td className="py-2.5 px-3 text-auto-secondary">{r.exam_title}</td>}
+                        <td className="py-2.5 px-3">{r.grade}{r.section ? ` (${r.section})` : ''}</td>
+                        <td className="py-2.5 px-3">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-200 font-black">
+                            {r.count}x
+                          </span>
+                          {r.breachCount > 0 && (
+                            <span className="ml-1.5 text-[10px] font-bold text-rose-600 dark:text-rose-300">
+                              ({r.breachCount} breach)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 font-bold tabular-nums">
+                          {r.attempts.map((a, idx) => (
+                            <span key={a.id}>
+                              {idx > 0 && <span className="text-auto-tertiary mx-1">→</span>}
+                              <span className={a.is_security_breach ? 'text-rose-500' : ''}>
+                                {a.score}/{a.total_marks}
+                              </span>
+                            </span>
+                          ))}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right text-auto-tertiary whitespace-nowrap">
+                          {new Date(r.latestAt).toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {/* Top Candidates Leaderboard */}
           <div className="rounded-lg border border-border dark:border-white/10 bg-white/70 dark:bg-white/[0.03] p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -439,7 +535,20 @@ export default function ExamAnalytics({ submissions = [], showExamColumn = false
                             #{idx + 1}
                           </span>
                         </td>
-                        <td className="py-2.5 px-3 font-bold text-dynamic">{c.student_name}</td>
+                        <td className="py-2.5 px-3 font-bold text-dynamic">
+                          {c.student_name}
+                          {(() => {
+                            const normName = String(c.student_name || '').trim().replace(/\s+/g, ' ').toLowerCase()
+                            const normGrade = String(c.grade || '').trim().toLowerCase()
+                            const key = showExamColumn ? `${c.exam_id || ''}::${normName}::${normGrade}` : `${normName}::${normGrade}`
+                            const cnt = stats.attemptCountByKey.get(key) || 1
+                            return cnt > 1 ? (
+                              <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px] font-black">
+                                {cnt}x
+                              </span>
+                            ) : null
+                          })()}
+                        </td>
                         {showExamColumn && (
                           <td className="py-2.5 px-3 text-auto-secondary font-medium">{c.exam_title}</td>
                         )}

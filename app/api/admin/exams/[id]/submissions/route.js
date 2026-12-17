@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { withRole } from '@/lib/rbac'
 import { createAdminClient } from '@/lib/supabase/server'
+import { drainSubmissionShards } from '@/lib/examQueue'
 import { logAudit } from '@/lib/audit'
 
 export async function GET(request, { params }) {
@@ -8,6 +9,7 @@ export async function GET(request, { params }) {
   if (rbacError) return NextResponse.json({ error: rbacError.message }, { status: rbacError.status })
 
   const { id } = await params
+  await drainSubmissionShards({ maxPerShard: 100 })
   const supabaseAdmin = await createAdminClient()
 
   const [{ data: exam, error: examError }, { data: submissions, error: subError }] = await Promise.all([

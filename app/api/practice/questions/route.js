@@ -1,5 +1,6 @@
 import { createClient, createPublicClient } from '@/lib/supabase/server'
 import { NextResponse } from 'next/server'
+import { revalidateTag } from 'next/cache'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
 
@@ -43,6 +44,8 @@ export async function POST(request) {
     meta: { question: data.question_text, set_id: data.set_id }
   })
 
+  revalidateTag('practice-questions', { expire: 0 })
+
   return NextResponse.json(data)
 }
 
@@ -69,6 +72,8 @@ export async function PATCH(request) {
     meta: updates
   })
 
+  revalidateTag('practice-questions', { expire: 0 })
+
   return NextResponse.json(data)
 }
 
@@ -91,6 +96,8 @@ export async function DELETE(request) {
     entity_type: 'practice_questions',
     entity_id: id
   })
+
+  revalidateTag('practice-questions', { expire: 0 })
 
   return NextResponse.json({ success: true })
 }
