@@ -44,7 +44,7 @@ const jsonLd = [
         name: 'What are the stages of the mathematics olympiad in Nepal?',
         acceptedAnswer: {
           '@type': 'Answer',
-          text: 'Students start at the District Math Olympiad (DMO). Top performers move on to the Provincial Math Olympiad (PMO) and then the National Math Olympiad (NMO). The strongest students attend the Olympiad Training Camp, and the national team represents Nepal at the International Mathematical Olympiad (IMO).',
+          text: 'Students start at the District Level Mathematics Olympiad (DMO). Top performers move on to the Provincial Math Olympiad (PMO) and then the National Math Olympiad (NMO). The strongest students attend the Olympiad Training Camp, and the national team represents Nepal at the International Mathematical Olympiad (IMO).',
         },
       },
       {
@@ -55,6 +55,14 @@ const jsonLd = [
           text: 'The RTO roadmap suggests building school mathematics first: algebra basics, number theory basics such as GCD, LCM and modular arithmetic, geometry and counting, along with exam skills like time management. MIN also offers free timed DMO mock papers at mathsinitiatives.org.np/dmopractice.',
         },
       },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://www.mathsinitiatives.org.np' },
+      { '@type': 'ListItem', position: 2, name: 'Road to Olympiad (RTO)', item: 'https://www.mathsinitiatives.org.np/rto' },
     ],
   },
 ]

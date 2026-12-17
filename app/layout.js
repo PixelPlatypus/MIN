@@ -133,13 +133,11 @@ export default function RootLayout({ children }) {
     <html lang="en" className={`${plusJakartaSans.variable} ${jetBrainsMono.variable}`} suppressHydrationWarning>
       <head>
         {/* Preconnect to external domains for faster resource loading */}
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://res.cloudinary.com" />
         <link rel="dns-prefetch" href="https://res.cloudinary.com" />
         <link rel="dns-prefetch" href="https://vitals.vercel-insights.com" />
-        {/* Intro plays once per session and never on admin/login: hide it before first paint otherwise */}
-        <script dangerouslySetInnerHTML={{ __html: "try{var p=location.pathname;if(sessionStorage.getItem('min-preloaded')||/^\\/(admin|login)/.test(p))document.documentElement.classList.add('preloaded');else sessionStorage.setItem('min-preloaded','1')}catch(e){document.documentElement.classList.add('preloaded')}" }} />
+        {/* Intro plays once per session and never on admin/login, bots, or data-saver: hide it before first paint otherwise */}
+        <script dangerouslySetInnerHTML={{ __html: "try{var p=location.pathname;if(navigator.webdriver||navigator.connection&&navigator.connection.saveData||sessionStorage.getItem('min-preloaded')||/^\\/(admin|login)/.test(p))document.documentElement.classList.add('preloaded');else sessionStorage.setItem('min-preloaded','1')}catch(e){document.documentElement.classList.add('preloaded')}" }} />
         {/* Global Organization JSON-LD Schema */}
         <script
           type="application/ld+json"

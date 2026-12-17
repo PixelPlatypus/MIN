@@ -31,7 +31,7 @@ export default async function TeamPage() {
   if (activeTenure) {
     const { data } = await supabase
       .from('team_members')
-      .select('*')
+      .select('id, name, slug, position, photo_url, tenure, status, is_advisor, farewell_date, social_links, display_order')
       .neq('status', 'REMOVED')
     
     if (data) {

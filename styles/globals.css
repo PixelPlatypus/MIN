@@ -823,7 +823,7 @@
   overflow: hidden;
   background: var(--color-bg-dynamic);
   color: var(--color-text-primary-dynamic);
-  animation: preload-out 0.25s ease-out 0.65s forwards;
+  animation: preload-out 0.2s ease-out 0.35s forwards;
 }
 .preloaded .site-preloader { display: none; }
 @media (prefers-reduced-motion: reduce) {
@@ -858,12 +858,12 @@
   stroke-dasharray: 100;
   stroke-dashoffset: 100;
   opacity: 0.5;
-  animation: preload-ring 0.5s linear forwards;
+  animation: preload-ring 0.3s linear forwards;
 }
 .site-preloader-hand {
   position: absolute;
   inset: 0;
-  animation: preload-hand 0.5s linear forwards;
+  animation: preload-hand 0.3s linear forwards;
 }
 .site-preloader-hand span {
   position: absolute;
@@ -881,7 +881,7 @@
   letter-spacing: -0.05em;
   opacity: 0.2;
   counter-reset: preload var(--preload-n);
-  animation: preload-count 0.5s linear forwards, preload-hide 0.1s linear 0.5s forwards;
+  animation: preload-count 0.3s linear forwards, preload-hide 0.1s linear 0.3s forwards;
 }
 .site-preloader-count::after { content: counter(preload); }
 .site-preloader-logo {
@@ -890,7 +890,7 @@
   flex-direction: column;
   align-items: center;
   opacity: 0;
-  animation: preload-logo 0.3s ease-out 0.45s forwards;
+  animation: preload-logo 0.2s ease-out 0.22s forwards;
 }
 .site-preloader-wordmark {
   font-size: clamp(5rem, 22vw, 8rem);

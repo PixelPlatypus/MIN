@@ -72,7 +72,7 @@ export default function GlobalError({ error, reset }) {
           <div style={{ position: 'relative', margin: '0 auto 2.5rem', width: '100%' }}>
             <div style={{ width: '100%', aspectRatio: '16/9', borderRadius: '2rem', overflow: 'hidden', border: '1px solid rgba(255, 255, 255, 0.1)', boxShadow: '0 20px 40px rgba(0,0,0,0.3)' }}>
               <img 
-                src="/images/404page.gif" 
+                src="/images/404page.webp" 
                 alt="Critical error" 
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />

@@ -9,7 +9,7 @@ export default async function EventsPage() {
   const [settingsResult, eventsResult] = await Promise.all([
     getSiteSettings().then(data => ({ data })),
     supabase.from('events')
-      .select('*')
+      .select('id, title, slug, description, location, start_date, end_date, cover_url, status, event_type, show_date, action_link, show_action_link, action_text')
       .eq('status', 'PUBLISHED')
       .order('start_date', { ascending: true })
   ])

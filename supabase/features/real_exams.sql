@@ -76,6 +76,9 @@ CREATE INDEX IF NOT EXISTS idx_exam_submissions_exam_id
 CREATE INDEX IF NOT EXISTS idx_exam_submissions_submitted_at
     ON public.exam_submissions (submitted_at DESC);
 
+CREATE INDEX IF NOT EXISTS idx_exam_submissions_identity_cooldown
+    ON public.exam_submissions (exam_id, LOWER(student_name), grade, submitted_at DESC);
+
 
 -- -----------------------------------------------------------------------------
 -- 3. ROW LEVEL SECURITY (RLS)

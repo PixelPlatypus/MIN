@@ -27,7 +27,7 @@ export default function MaintenanceView() {
            <div className="absolute inset-0 bg-secondary/20 rounded-[2.5rem] blur-2xl animate-pulse" />
            <div className="relative w-full aspect-video rounded-[2rem] overflow-hidden border border-white/20 ring-brand-glow">
               <img 
-                src="/images/maintainance.gif" 
+                src="/images/maintainance.webp" 
                 alt="MINion at work" 
                 className="w-full h-full object-cover"
               />

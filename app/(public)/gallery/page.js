@@ -8,7 +8,7 @@ export default async function Page() {
     getSiteSettings(),
     createPublicClient()
       .from('gallery')
-      .select('*')
+      .select('id, image_url, thumbnail_url, caption, album, tags, display_order, created_at')
       .order('display_order', { ascending: true })
       .order('created_at', { ascending: false }),
   ])

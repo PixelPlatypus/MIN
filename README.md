@@ -1,23 +1,35 @@
 <div align="center">
   <h1>Mathematics Initiatives in Nepal (MIN)</h1>
-  <p>The website and admin panel for MIN, a non-profit that helps students across Nepal learn mathematics and enjoy it.</p>
-  <p><a href="https://mathsinitiatives.org.np">mathsinitiatives.org.np</a></p>
+  <p>The official web platform, examination portal, and CMS for <strong>Mathematics Initiatives in Nepal (MIN / MIN Nepal)</strong> — a non-profit empowering every student in Nepal to become a mathmagician.</p>
+  <p><a href="https://www.mathsinitiatives.org.np">www.mathsinitiatives.org.np</a></p>
 </div>
 
-## About the project
+## About the Project
 
-The public site covers MIN's programs, events, team, content library, Road to Olympiad guide, DMO practice papers, applications and certificate verification.
+**MIN** stands for **Mathematics Initiatives in Nepal** (also known as **MIN Nepal**). Founded in 2020 in Kathmandu and recognized among the **HundrED Top 100 Global Education Innovations (2025)**, MIN works to make mathematics accessible, engaging, and practical for every student in Nepal.
 
-The site has its own built-in CMS, so the MIN team can publish content and edit any page without touching the code.
+### Key Modules
+- **Public Portal**: Mission, Vision, Programs, Timeline, Team directory, Photo Gallery, Events, Content Library, and Contact/Inquiries.
+- **DMO Practice (`/dmopractice`)**: Free interactive **District Level Mathematics Olympiad (DMO)** mock sets with KaTeX math rendering, Desmos graphing calculator, and YouTube explanation links.
+- **Real Exam Portal (`/exam/[slug]`)**: High-concurrency online examination system featuring:
+  - Sharded micro-batching & 8-way Upstash Redis spillover queue with idempotent submission IDs
+  - Cross-browser cooldown & timer persistence (`/api/exams/[slug]/start`)
+  - Screen Wake Lock API (prevents idle desktop displays from sleeping), Desmos exam-safe mode, and categorized anti-cheat audit logging
+  - Admin analytics dashboard (`/admin/exams`) with leaderboard, histograms, and automatic Repeat/Retake detection
+- **Road to Olympiad (`/rto`)**: Study roadmap from DMO → PMO → NMO → IMO.
+- **Certificate Verification (`/verify`)**: Public ID/QR verification for official MIN certificates.
+- **Admin CMS (`/admin`)**: Role-based portal for managing content, exams, DMO practice sets, events, team, applications, emails, and site settings.
+- **SEO & AEO**: Dynamic Open Graph/Twitter cards, `sitemap.xml`, `robots.txt`, `/.well-known/security.txt`, `/llms.txt`, `/llms-full.txt`, and structured `JSON-LD` (`NGO`, `EducationalOrganization`, `WebSite`, `LearningResource`, `FAQPage`, `BreadcrumbList`, `Article`, `Event`).
 
 ## Stack
 
-- **Next.js 16** (App Router, React 19), deployed on Vercel
-- **Tailwind CSS v4**
-- **Supabase** for the database, auth and storage
-- **Cloudinary** (images), **Resend** (email), **Upstash Redis** (rate limiting)
+- **Next.js 16** (App Router, React 19, Turbopack), deployed on **Vercel**
+- **Tailwind CSS v4** & **Phosphor Icons**
+- **Supabase** (PostgreSQL, Auth, Storage)
+- **Upstash Redis** (Rate limiting, cross-browser exam locks, sharded submission spillover)
+- **Cloudinary** (Image hosting), **Resend** (Transactional email), **KaTeX** & **Desmos**
 
-## Getting started
+## Getting Started
 
 You need **Node.js 20.9 or newer** and access to a Supabase project.
 
@@ -29,13 +41,13 @@ cp .env.example .env.local   # fill in the keys
 npm run dev                  # http://localhost:3000
 ```
 
-To set up a fresh database, follow the [Supabase setup guide](./supabase/example_migration/README.md).
+To set up a fresh database, follow the [Supabase setup guide](./supabase/example_migration/README.md) and feature scripts in `./supabase/features/`.
 
-Never commit `.env.local` or real keys. It is already git-ignored.
+Never commit `.env.local` or real keys — it is already git-ignored.
 
-## Commit convention
+## Commit Convention
 
-We use [Conventional Commits](https://www.conventionalcommits.org/): `type: short description`
+We use [Conventional Commits](https://www.conventionalcommits.org/): `type(scope): short description`
 
 | Type | For |
 |---|---|
@@ -47,23 +59,25 @@ We use [Conventional Commits](https://www.conventionalcommits.org/): `type: shor
 | `docs:` | Documentation |
 | `chore:` | Dependencies, config, tooling |
 
-Example: `fix: stop gallery filters shifting on load`
+Example: `feat(exams): add cross-browser cooldown lock and retake detection`
 
-## Pull requests
+## Pull Requests & Branch Protection
 
-1. Create a branch from the latest `main`, named after you and the task:
+`main` and `MIN_v2` are protected branches. All contributors should work from feature branches:
+
+1. Create a branch from the latest `main`:
    ```bash
    git checkout main
-   git pull
+   git pull origin main
    git checkout -b your-name/short-description
    ```
 2. Commit your work using the convention above.
-3. Run `npm run build` and make sure it passes.
-4. Push your branch and open a pull request against `main`. Describe what changed, why, and how to test it. For UI changes, add screenshots in light and dark mode.
-5. Ask a team member for review. Don't merge your own PR.
+3. Run `npm run build` and verify there are zero errors.
+4. Push your branch and open a Pull Request against `main` (or `MIN_v2`). Include a clear summary and screenshots in light and dark mode for UI changes.
+5. Wait for 1 maintainer approval before merging.
 
-## Contributions welcome
+## Contributions Welcome
 
-Anyone is welcome to contribute, from first-time coders to experienced developers. If you spot a bug or have an idea, open an issue or a pull request and someone from the team will get back to you.
+Anyone is welcome to contribute, from first-time coders to experienced developers. Open an issue or a pull request and someone from the MIN team will review it.
 
 Thank you for helping more students in Nepal enjoy mathematics. 💙

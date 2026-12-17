@@ -14,10 +14,12 @@ import PageHero from '@/components/public/PageHero'
 
 const PILL_ACTIVE = 'pill-brand-active'
 const PILL_IDLE = 'pill-brand'
+const GALLERY_PAGE_SIZE = 24
 
 export default function GalleryClient({ initialSettings = null, initialImages = [] }) {
   const [activeAlbum, setActiveAlbum] = useState('ALL')
   const [activeTag, setActiveTag] = useState('ALL')
+  const [visibleCount, setVisibleCount] = useState(GALLERY_PAGE_SIZE)
   const [index, setIndex] = useState(-1)
   const [settings, setSettings] = useState(initialSettings)
   const [settingsLoading, setSettingsLoading] = useState(!initialSettings)
@@ -44,8 +46,12 @@ export default function GalleryClient({ initialSettings = null, initialImages = 
   }, [])
 
   useEffect(() => {
+    setVisibleCount(GALLERY_PAGE_SIZE)
     captureEvent('gallery_filter_changed', { album: activeAlbum, tag: activeTag })
   }, [activeAlbum, activeTag])
+
+  const visibleImages = useMemo(() => images.slice(0, visibleCount), [images, visibleCount])
+  const hasMore = visibleCount < images.length
 
 
   return (
@@ -99,7 +105,7 @@ export default function GalleryClient({ initialSettings = null, initialImages = 
               >
                 {/* initial={false}: first render paints from the server HTML; animations only on filter changes */}
                 <AnimatePresence mode="popLayout" initial={false}>
-                  {images.map((image, i) => (
+                  {visibleImages.map((image, i) => (
                     <m.div
                       key={image.id}
                       layout
@@ -146,6 +152,18 @@ export default function GalleryClient({ initialSettings = null, initialImages = 
                 </AnimatePresence>
               </m.div>
             </LayoutMotion>
+
+            {hasMore && (
+              <div className="flex justify-center pt-4">
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount(c => c + GALLERY_PAGE_SIZE)}
+                  className="btn-brand-outline px-8 py-3 text-sm font-bold"
+                >
+                  Load More ({images.length - visibleImages.length} remaining)
+                </button>
+              </div>
+            )}
 
             <Lightbox
               index={index}

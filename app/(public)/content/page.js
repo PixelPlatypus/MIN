@@ -12,7 +12,7 @@ export default async function ContentLibraryPage() {
   ] = await Promise.all([
     getSiteSettings().then(data => ({ data })),
     supabase.from('content')
-      .select('*')
+      .select('id, title, slug, type, content_type, excerpt, cover_url, author_name, tags, published_at, published_date, created_at, display_order, status')
       .eq('status', 'PUBLISHED')
       .order('published_at', { ascending: false, nullsFirst: false })
       .order('created_at', { ascending: false })

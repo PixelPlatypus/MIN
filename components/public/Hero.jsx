@@ -1,5 +1,4 @@
-'use client'
-import { ArrowRight } from '@phosphor-icons/react'
+import { ArrowRight } from '@phosphor-icons/react/dist/ssr'
 import Link from 'next/link'
 import HeroAurora from '@/components/public/HeroAurora'
 

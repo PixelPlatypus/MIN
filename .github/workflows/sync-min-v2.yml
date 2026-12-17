@@ -1,0 +1,64 @@
+name: Sync MIN_v2 with main
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-min-v2
+  cancel-in-progress: false
+
+jobs:
+  sync-min-v2:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+
+      - name: Check if MIN_v2 is behind main and sync
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PAT || secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "PixelPlatypus"
+          git config user.email "102712758+PixelPlatypus@users.noreply.github.com"
+
+          git fetch origin main MIN_v2
+
+          MAIN_SHA=$(git rev-parse origin/main)
+          V2_SHA=$(git rev-parse origin/MIN_v2)
+
+          if [ "$MAIN_SHA" = "$V2_SHA" ]; then
+            echo "MIN_v2 is already up to date with main ($MAIN_SHA)."
+            exit 0
+          fi
+
+          if git merge-base --is-ancestor "$V2_SHA" "$MAIN_SHA"; then
+            echo "MIN_v2 ($V2_SHA) is behind main ($MAIN_SHA). Syncing..."
+            if git push origin "$MAIN_SHA:refs/heads/MIN_v2"; then
+              echo "Fast-forwarded MIN_v2 to $MAIN_SHA."
+              exit 0
+            fi
+
+            echo "Direct push blocked by branch protection; opening sync PR from main -> MIN_v2..."
+            EXISTING_PR=$(gh pr list --base MIN_v2 --head main --state open --json number --jq '.[0].number // empty')
+            if [ -z "$EXISTING_PR" ]; then
+              gh pr create \
+                --base MIN_v2 \
+                --head main \
+                --title "chore: sync MIN_v2 with main" \
+                --body "Automated sync: \`MIN_v2\` is behind \`main\` (\`$MAIN_SHA\`)."
+            else
+              echo "Sync PR #$EXISTING_PR is already open."
+            fi
+          else
+            echo "MIN_v2 has diverged from main; skipping automatic fast-forward."
+          fi

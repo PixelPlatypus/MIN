@@ -55,7 +55,7 @@ export default function Error({ error, reset }) {
            <div className="absolute inset-0 bg-coral/20 rounded-[2.5rem] blur-2xl animate-pulse" />
            <div className="relative w-full aspect-video rounded-[2rem] overflow-hidden border border-border-dynamic shadow-2xl">
               <img 
-                src="/images/404page.gif" 
+                src="/images/404page.webp" 
                 alt="System error" 
                 className="w-full h-full object-cover"
               />
