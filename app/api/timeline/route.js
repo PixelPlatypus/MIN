@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { createClient, createPublicClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
@@ -47,5 +48,6 @@ export async function POST(request) {
     meta: { title: data.title }
   })
 
+  revalidateTag('timeline', { expire: 0 })
   return Response.json(data)
 }

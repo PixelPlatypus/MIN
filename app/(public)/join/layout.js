@@ -1,3 +1,5 @@
+import BreadcrumbJsonLd from '@/components/shared/BreadcrumbJsonLd'
+
 export const metadata = {
   title: 'Join MIN',
   description: 'Apply to volunteer with Mathematics Initiatives in Nepal as an ambassador or school representative, and help make mathematics accessible to every student in Nepal.',
@@ -61,6 +63,7 @@ const faqJsonLd = {
 export default function Layout({ children }) {
   return (
     <>
+      <BreadcrumbJsonLd name="Join MIN" path="/join" />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}

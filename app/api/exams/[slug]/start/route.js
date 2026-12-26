@@ -44,11 +44,40 @@ export async function POST(request, { params }) {
   const startRedisKey = `exam_start:${exam.id}:${identityKey}`
   const now = Date.now()
 
-  // 1. Cross-browser cooldown check (Redis first, then DB fallback)
-  try {
-    const cachedCooldown = await redis.get(cooldownRedisKey)
-    const cooldownUntil = cachedCooldown ? Number(cachedCooldown) : 0
+  // 1. Fetch Redis cooldown + active start time in 1 roundtrip, in parallel with DB fallback check
+  const cutoffIso = new Date(now - COOLDOWN_MS).toISOString()
+  const supabase = createServiceClient()
+
+  const [[cachedCooldown, existingStart], { data: recentSub }] = await Promise.all([
+    redis.mget(cooldownRedisKey, startRedisKey).catch(() => [null, null]),
+    supabase
+      .from('exam_submissions')
+      .select('submitted_at')
+      .eq('exam_id', exam.id)
+      .ilike('student_name', studentName)
+      .eq('grade', grade)
+      .gte('submitted_at', cutoffIso)
+      .order('submitted_at', { ascending: false })
+      .limit(1)
+      .maybeSingle(),
+  ])
+
+  const redisCooldownUntil = cachedCooldown ? Number(cachedCooldown) : 0
+  if (redisCooldownUntil > now) {
+    return NextResponse.json(
+      {
+        error: 'You recently submitted this exam. Please wait before starting another attempt.',
+        code: 'COOLDOWN_ACTIVE',
+        cooldown_until: redisCooldownUntil,
+      },
+      { status: 429 }
+    )
+  }
+
+  if (recentSub?.submitted_at) {
+    const cooldownUntil = new Date(recentSub.submitted_at).getTime() + COOLDOWN_MS
     if (cooldownUntil > now) {
+      redis.set(cooldownRedisKey, String(cooldownUntil), { ex: Math.ceil((cooldownUntil - now) / 1000) }).catch(() => {})
       return NextResponse.json(
         {
           error: 'You recently submitted this exam. Please wait before starting another attempt.',
@@ -58,54 +87,15 @@ export async function POST(request, { params }) {
         { status: 429 }
       )
     }
-  } catch {
-    // Non-fatal: fall through to DB check
-  }
-
-  try {
-    const cutoffIso = new Date(now - COOLDOWN_MS).toISOString()
-    const supabase = createServiceClient()
-    const { data: recentSub } = await supabase
-      .from('exam_submissions')
-      .select('submitted_at')
-      .eq('exam_id', exam.id)
-      .ilike('student_name', studentName)
-      .eq('grade', grade)
-      .gte('submitted_at', cutoffIso)
-      .order('submitted_at', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
-    if (recentSub?.submitted_at) {
-      const cooldownUntil = new Date(recentSub.submitted_at).getTime() + COOLDOWN_MS
-      if (cooldownUntil > now) {
-        await redis.set(cooldownRedisKey, String(cooldownUntil), { ex: Math.ceil((cooldownUntil - now) / 1000) }).catch(() => {})
-        return NextResponse.json(
-          {
-            error: 'You recently submitted this exam. Please wait before starting another attempt.',
-            code: 'COOLDOWN_ACTIVE',
-            cooldown_until: cooldownUntil,
-          },
-          { status: 429 }
-        )
-      }
-    }
-  } catch {
-    // Non-fatal
   }
 
   // 2. Cross-browser timer persistence so switching browsers mid-exam doesn't reset the clock
   const totalSeconds = Math.max(60, (exam.time_limit || 60) * 60)
   let startedAtMs = now
-  try {
-    const existingStart = await redis.get(startRedisKey)
-    if (existingStart && Number(existingStart) > 0) {
-      startedAtMs = Number(existingStart)
-    } else {
-      await redis.set(startRedisKey, String(now), { ex: totalSeconds + 180 })
-    }
-  } catch {
-    // Non-fatal: use current time
+  if (existingStart && Number(existingStart) > 0) {
+    startedAtMs = Number(existingStart)
+  } else {
+    redis.set(startRedisKey, String(now), { ex: totalSeconds + 180 }).catch(() => {})
   }
 
   const elapsedSec = Math.max(0, Math.floor((now - startedAtMs) / 1000))

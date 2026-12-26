@@ -1,4 +1,5 @@
 // app/api/programs/route.js
+import { revalidateTag } from 'next/cache'
 import { createClient, createPublicClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
@@ -57,6 +58,7 @@ export async function POST(request) {
     meta: { name: data.name }
   })
 
+  revalidateTag('programs', { expire: 0 })
   return Response.json(data)
 }
 
@@ -77,5 +79,6 @@ export async function PATCH(request) {
     entity_type: 'programs',
   })
 
+  revalidateTag('programs', { expire: 0 })
   return Response.json({ success: true })
 }

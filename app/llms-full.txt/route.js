@@ -48,7 +48,7 @@ export async function GET() {
 |-------|-------|
 | Legal Name | Mathematics Initiatives in Nepal |
 | Short Name | MIN (stands for Mathematics Initiatives in Nepal) |
-| Also Known As | MIN, MIN Nepal, Maths Initiatives Nepal, Mathematics Initiatives Nepal |
+| Also Known As / Search Queries | MIN, min, MIN Nepal, min nepal, Maths Initiatives Nepal, Mathematics Initiatives Nepal, MathsInitiatives |
 | Type | Non-profit / NGO |
 | Category | Educational Organization |
 | Founded | 2020 |

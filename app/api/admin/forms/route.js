@@ -1,3 +1,4 @@
+import { revalidateTag } from 'next/cache'
 import { createAdminClient } from '@/lib/supabase/server'
 import { withRole } from '@/lib/rbac'
 import { logAudit } from '@/lib/audit'
@@ -41,6 +42,8 @@ export async function POST(request) {
     meta: { slug: data.slug, title: data.title }
   })
 
+  revalidateTag('forms', { expire: 0 })
+  if (data?.slug) revalidateTag(`form:${data.slug}`, { expire: 0 })
   return Response.json(data)
 }
 
@@ -99,6 +102,8 @@ export async function PATCH(request) {
     meta: { slug: data.slug, updates }
   })
 
+  revalidateTag('forms', { expire: 0 })
+  if (data?.slug) revalidateTag(`form:${data.slug}`, { expire: 0 })
   return Response.json(data)
 }
 
@@ -128,5 +133,6 @@ export async function DELETE(request) {
     meta: { deleted: true }
   })
 
+  revalidateTag('forms', { expire: 0 })
   return Response.json({ success: true })
 }

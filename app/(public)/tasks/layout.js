@@ -1,3 +1,5 @@
+import BreadcrumbJsonLd from '@/components/shared/BreadcrumbJsonLd'
+
 export const metadata = {
   title: 'Task Bank',
   description: 'Browse and complete tasks assigned by the Mathematics Initiatives in Nepal team. Find your active assignments, with deadlines and how to submit.',
@@ -11,5 +13,10 @@ export const metadata = {
 }
 
 export default function Layout({ children }) {
-  return children
+  return (
+    <>
+      <BreadcrumbJsonLd name="Task Bank" path="/tasks" />
+      {children}
+    </>
+  )
 }

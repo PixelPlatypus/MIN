@@ -97,8 +97,14 @@ const orgJsonLd = {
     url: `${BASE_URL}/images/logo.png`,
   },
   description: SITE_SUMMARY,
+  slogan: 'Empowering every student in Nepal to become a mathmagician',
   foundingDate: ORG_CONTACT.foundingDate,
+  foundingLocation: {
+    '@type': 'Place',
+    name: 'Kathmandu, Nepal',
+  },
   nonprofitStatus: 'NonprofitType',
+  knowsLanguage: ['en', 'ne'],
   areaServed: {
     '@type': 'Country',
     name: 'Nepal',

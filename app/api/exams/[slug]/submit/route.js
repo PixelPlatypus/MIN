@@ -1,6 +1,6 @@
 import { NextResponse, after } from 'next/server'
 import { randomUUID } from 'node:crypto'
-import { getCachedExamBySlug, getCachedQuestionPool } from '@/lib/examCache'
+import { getCachedExamBySlug, getCachedQuestionPool, getQuestionMap } from '@/lib/examCache'
 import { submitWithBatching, drainSubmissionShards } from '@/lib/examQueue'
 import { rateLimit } from '@/lib/rateLimit'
 import { redis } from '@/lib/redis'
@@ -18,21 +18,6 @@ function getCooldownCookieName(slug) {
 export async function POST(request, { params }) {
   const { slug } = await params
 
-  // High burst limit (500/min per IP+exam) with fail-open so large school halls sharing one NAT IP
-  // or transient Redis latency never block legitimate student submissions.
-  const limited = await rateLimit(request, {
-    requests: 500,
-    window: '1m',
-    identifier: `exam:${slug}`,
-    failOpen: true,
-  })
-  if (limited) {
-    return NextResponse.json(
-      { error: 'Submission server is busy. Retrying automatically...' },
-      { status: 429, headers: { 'Retry-After': '2' } }
-    )
-  }
-
   const holdCookie = request.cookies.get(getCooldownCookieName(slug))?.value
   const existingCooldown = holdCookie ? Number(holdCookie) : 0
   if (existingCooldown > Date.now()) {
@@ -46,7 +31,24 @@ export async function POST(request, { params }) {
     )
   }
 
-  const body = await request.json()
+  // Run rate-limit, body parse, and cached exam lookup in parallel
+  const [limited, body, exam] = await Promise.all([
+    rateLimit(request, {
+      requests: 500,
+      window: '1m',
+      identifier: `exam:${slug}`,
+      failOpen: true,
+    }),
+    request.json(),
+    getCachedExamBySlug(slug),
+  ])
+
+  if (limited) {
+    return NextResponse.json(
+      { error: 'Submission server is busy. Retrying automatically...' },
+      { status: 429, headers: { 'Retry-After': '2' } }
+    )
+  }
 
   const studentName = (body.student_name || '').trim().replace(/\s+/g, ' ')
   const grade = (body.grade || '').trim()
@@ -65,13 +67,6 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: 'Grade is required.' }, { status: 400 })
   }
 
-  let exam
-  try {
-    exam = await getCachedExamBySlug(slug)
-  } catch (err) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
-  }
-
   if (!exam) {
     return NextResponse.json({ error: 'Exam not found' }, { status: 404 })
   }
@@ -82,39 +77,32 @@ export async function POST(request, { params }) {
     return NextResponse.json({ error: 'This exam has not started yet.' }, { status: 403 })
   }
 
-  // Cross-browser cooldown check by normalized student identity (blocks Incognito / other browsers)
+  // Cross-browser cooldown check + question pool fetch in parallel
   const identityKey = `${studentName.toLowerCase()}::${grade.toLowerCase()}`
   const cooldownRedisKey = `exam_cd:${exam.id}:${identityKey}`
   const startRedisKey = `exam_start:${exam.id}:${identityKey}`
-  try {
-    const cachedCooldown = await redis.get(cooldownRedisKey)
-    const identityCooldownUntil = cachedCooldown ? Number(cachedCooldown) : 0
-    if (identityCooldownUntil > Date.now()) {
-      return NextResponse.json(
-        {
-          error: 'You recently submitted this exam. Please wait before submitting again.',
-          code: 'COOLDOWN_ACTIVE',
-          cooldown_until: identityCooldownUntil,
-        },
-        { status: 429 }
-      )
-    }
-  } catch {
-    // Non-fatal
+
+  const [cachedCooldown, dbQuestions] = await Promise.all([
+    redis.get(cooldownRedisKey).catch(() => null),
+    getCachedQuestionPool(exam.source_set_ids),
+  ])
+
+  const identityCooldownUntil = cachedCooldown ? Number(cachedCooldown) : 0
+  if (identityCooldownUntil > Date.now()) {
+    return NextResponse.json(
+      {
+        error: 'You recently submitted this exam. Please wait before submitting again.',
+        code: 'COOLDOWN_ACTIVE',
+        cooldown_until: identityCooldownUntil,
+      },
+      { status: 429 }
+    )
   }
 
   const questionIds = Array.isArray(body.question_ids) ? body.question_ids.filter(Boolean) : []
   const answers = body.answers && typeof body.answers === 'object' ? body.answers : {}
 
-  // Read authoritative question bank from server cache (0 Supabase SELECTs in the hot path)
-  let dbQuestions
-  try {
-    dbQuestions = await getCachedQuestionPool(exam.source_set_ids)
-  } catch (qError) {
-    return NextResponse.json({ error: qError.message }, { status: 500 })
-  }
-
-  const questionMap = new Map((dbQuestions || []).map(q => [q.id, q]))
+  const questionMap = getQuestionMap(dbQuestions)
   const validQuestionIds = questionIds.filter(id => questionMap.has(id))
 
   let score = 0

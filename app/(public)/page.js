@@ -1,3 +1,4 @@
+import { unstable_cache } from 'next/cache'
 import Hero from '@/components/public/Hero'
 import StatsCounter from '@/components/public/StatsCounter'
 import Mission from '@/components/public/Mission'
@@ -24,20 +25,28 @@ export const metadata = {
   alternates: { canonical: '/' },
 }
 
+const getCachedHomeData = unstable_cache(
+  async () => {
+    const supabase = createPublicClient()
+    const [
+      { data: programs },
+      { data: timeline },
+      { data: practiceSets },
+    ] = await Promise.all([
+      supabase.from('programs').select('*').eq('status', 'ACTIVE').order('display_order', { ascending: true }),
+      supabase.from('timeline_events').select('*').order('sort_order', { ascending: true }),
+      supabase.from('practice_sets').select('*, practice_questions(count)').eq('is_published', true).order('created_at', { ascending: false }),
+    ])
+    return { programs, timeline, practiceSets }
+  },
+  ['homepage-data'],
+  { tags: ['programs', 'timeline', 'practice-sets'], revalidate: 60 }
+)
+
 export default async function Home() {
-  const supabase = createPublicClient()
-  
-  // Parallel fetch for core data with correct table names
-  const [
-    { data: settings },
-    { data: programs },
-    { data: timeline },
-    { data: practiceSets },
-  ] = await Promise.all([
-    getSiteSettings().then(data => ({ data })),
-    supabase.from('programs').select('*').eq('status', 'ACTIVE').order('display_order', { ascending: true }),
-    supabase.from('timeline_events').select('*').order('sort_order', { ascending: true }),
-    supabase.from('practice_sets').select('*, practice_questions(count)').eq('is_published', true).order('created_at', { ascending: false }),
+  const [settings, { programs, timeline, practiceSets }] = await Promise.all([
+    getSiteSettings(),
+    getCachedHomeData(),
   ])
 
 

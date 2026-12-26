@@ -1,7 +1,9 @@
+import BreadcrumbJsonLd from '@/components/shared/BreadcrumbJsonLd'
+
 export const metadata = {
   title: 'Our Team',
   description: 'Meet the teachers, mathematicians, student leaders, and volunteers who run MIN Nepal (Mathematics Initiatives in Nepal) programs.',
-  keywords: ['MIN Nepal Team', 'Mathematics Initiatives in Nepal Team', 'Math Educators Nepal'],
+  keywords: ['MIN Nepal Team', 'min nepal team', 'Mathematics Initiatives in Nepal Team', 'Math Educators Nepal'],
   openGraph: {
     title: 'Our Team | MIN Nepal',
     url: '/team',
@@ -11,5 +13,10 @@ export const metadata = {
 }
 
 export default function Layout({ children }) {
-  return children
+  return (
+    <>
+      <BreadcrumbJsonLd name="Our Team" path="/team" />
+      {children}
+    </>
+  )
 }

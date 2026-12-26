@@ -1,4 +1,5 @@
 'use client'
+import { memo, useMemo } from 'react'
 import { InlineMath, BlockMath } from 'react-katex'
 import 'katex/dist/katex.min.css'
 
@@ -95,10 +96,11 @@ function renderRichPlainText(text, keyPrefix) {
   })
 }
 
-export default function MathText({ text, className = '', block = false }) {
-  if (!text && text !== 0) return null
-  const str = String(text)
-  const tokens = tokenise(str)
+const MathText = memo(function MathText({ text, className = '', block = false }) {
+  const tokens = useMemo(() => {
+    if (!text && text !== 0) return []
+    return tokenise(String(text))
+  }, [text])
 
   if (tokens.length === 0) return null
 
@@ -111,4 +113,6 @@ export default function MathText({ text, className = '', block = false }) {
       })}
     </span>
   )
-}
+})
+
+export default MathText

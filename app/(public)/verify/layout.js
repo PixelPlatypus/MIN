@@ -1,3 +1,5 @@
+import BreadcrumbJsonLd from '@/components/shared/BreadcrumbJsonLd'
+
 export const metadata = {
   title: 'Verify Certificate',
   description: 'Instantly verify the authenticity of any Mathematics Initiatives in Nepal (MIN) certificate by entering the certificate ID or scanning the QR code.',
@@ -11,5 +13,10 @@ export const metadata = {
 }
 
 export default function Layout({ children }) {
-  return children
+  return (
+    <>
+      <BreadcrumbJsonLd name="Verify Certificate" path="/verify" />
+      {children}
+    </>
+  )
 }

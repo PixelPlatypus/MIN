@@ -16,6 +16,7 @@ import {
   ShieldCheck, User, GraduationCap, IdentificationBadge, Eraser, Lock, Sun, Moon, ListChecks
 } from '@phosphor-icons/react'
 import MathText from '@/components/shared/MathText'
+import ExamTimer from '@/components/shared/ExamTimer'
 
 function SubmitModal({ questions, answers, onConfirm, onCancel, submitting }) {
   const unanswered = questions.filter(q => !answers[q.id])
@@ -125,7 +126,7 @@ export default function RealExamInterface() {
   const [currentIdx, setCurrentIdx] = useState(0)
   const [visitedIndices, setVisitedIndices] = useState(() => new Set([0]))
   const [answers, setAnswers] = useState({})
-  const [timeLeft, setTimeLeft] = useState(0)
+  const [initialTimeSeconds, setInitialTimeSeconds] = useState(0)
   const [submitting, setSubmitting] = useState(false)
   const [submitPhase, setSubmitPhase] = useState(null) // null | 'saving' | 'retrying' | 'offline'
   const [receipt, setReceipt] = useState(null)
@@ -210,7 +211,7 @@ export default function RealExamInterface() {
         setLockedUntil(null)
         setLockSeconds(0)
         setQuestions(data.questions || [])
-        setTimeLeft((data.exam.time_limit || 60) * 60)
+        setInitialTimeSeconds((data.exam.time_limit || 60) * 60)
       }
     } catch (e) {
       if (!silent) setLoadError(e.message)
@@ -397,27 +398,16 @@ export default function RealExamInterface() {
     },
   })
 
-  // Countdown timer (ticks once per second without recreating interval)
-  useEffect(() => {
-    if (!hasStarted || receipt) return
-    const timer = setInterval(() => {
-      setTimeLeft(prev => (prev <= 1 ? 0 : prev - 1))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [hasStarted, receipt])
-
-  // Auto-submit cleanly when timer reaches 0 with 0-2.5s jitter to prevent thundering-herd spikes
-  useEffect(() => {
-    if (hasStarted && !receipt && timeLeft === 0 && !submitLockRef.current) {
-      const jitterMs = Math.floor(Math.random() * 2500)
-      const t = setTimeout(() => {
-        if (!submitLockRef.current) {
-          submitExam({ auto: true, securityEvents: getEvents() })
-        }
-      }, jitterMs)
-      return () => clearTimeout(t)
-    }
-  }, [hasStarted, receipt, timeLeft, submitExam, getEvents])
+  const handleTimerExpire = useCallback(() => {
+    if (!hasStarted || receipt || submitLockRef.current) return
+    // 0-2.5s jitter prevents thundering-herd spikes when everyone finishes at once
+    const jitterMs = Math.floor(Math.random() * 2500)
+    setTimeout(() => {
+      if (!submitLockRef.current) {
+        submitExam({ auto: true, securityEvents: getEvents() })
+      }
+    }, jitterMs)
+  }, [hasStarted, receipt, submitExam, getEvents])
 
   // Prevent accidental reload/close during exam
   useEffect(() => {
@@ -492,7 +482,7 @@ export default function RealExamInterface() {
       if (res.ok && data.started_at) {
         serverStartedAt = data.started_at
         if (typeof data.remaining_seconds === 'number') {
-          setTimeLeft(data.remaining_seconds)
+          setInitialTimeSeconds(data.remaining_seconds)
         }
       }
     } catch {
@@ -1039,18 +1029,12 @@ export default function RealExamInterface() {
           </div>
         </div>
 
-        {/* Timer */}
-        <div
-          data-tour="exam-timer"
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-black tabular-nums shrink-0 ${
-            timeLeft < 120
-              ? 'bg-rose-500/15 border-rose-500 text-rose-600 dark:text-rose-300 animate-pulse'
-              : 'bg-primary/5 dark:bg-white/5 border-primary/15 dark:border-white/15 text-dynamic'
-          }`}
-          title="Remaining Time"
-        >
-          <Clock size={14} weight="bold" /> {formatTime(timeLeft)}
-        </div>
+        {/* Timer (isolated component so 1s ticks never re-render the exam body) */}
+        <ExamTimer
+          initialSeconds={initialTimeSeconds}
+          active={hasStarted && !receipt}
+          onExpire={handleTimerExpire}
+        />
 
         <div className="h-5 w-px bg-primary/15 dark:bg-white/15 shrink-0" />
 

@@ -26,13 +26,20 @@ export default function robots() {
       // These bots index pages for AI answers (Perplexity, ChatGPT, Gemini, Bing Copilot, etc.)
       {
         userAgent: [
+          'OAI-SearchBot',        // OpenAI ChatGPT Search (live citations)
           'GPTBot',               // OpenAI ChatGPT
           'ChatGPT-User',         // ChatGPT browsing
           'Google-Extended',      // Google Gemini / AI Overviews
+          'Google-CloudVertexBot',// Google Vertex AI / Grounding
           'PerplexityBot',        // Perplexity AI
+          'Perplexity-User',      // Perplexity live fetch
           'ClaudeBot',            // Anthropic Claude
+          'Claude-SearchBot',     // Anthropic Claude Search
+          'Claude-User',          // Anthropic Claude user fetch
           'anthropic-ai',         // Anthropic general
           'cohere-ai',            // Cohere
+          'MistralAI-User',       // Mistral AI search
+          'DuckAssistBot',        // DuckDuckGo AI answers
           'Applebot-Extended',    // Apple Siri / intelligence
           'Applebot',             // Apple
           'YouBot',               // You.com AI

@@ -14,6 +14,7 @@ import {
   MagnifyingGlassPlus, ArrowLeft, YoutubeLogo, Star, SealCheck, House, Question, Eraser, Sun, Moon
 } from '@phosphor-icons/react'
 import MathText from '@/components/shared/MathText'
+import ExamTimer from '@/components/shared/ExamTimer'
 
 function SubmitModal({ questions, answers, onConfirm, onCancel }) {
   const unanswered = questions.filter(q => !answers[q.id])
@@ -119,7 +120,7 @@ export default function ExamInterface() {
   const [answers, setAnswers] = useState({})
   const [isTourActive, setIsTourActive] = useState(false)
   const [showFullscreenWarning, setShowFullscreenWarning] = useState(false)
-  const [timeLeft, setTimeLeft] = useState(0)
+  const [initialTimeSeconds, setInitialTimeSeconds] = useState(0)
   const startTimeRef = useRef(Date.now())
   const answersRef = useRef({})
   const finishedRef = useRef(false)
@@ -172,7 +173,7 @@ export default function ExamInterface() {
         setSet(currentSet)
         setQuestions(questRes)
         setTotalMarks(questRes.reduce((acc, q) => acc + (q.marks || 1), 0))
-        setTimeLeft(currentSet.time_limit * 60)
+        setInitialTimeSeconds(currentSet.time_limit * 60)
         setLoading(false)
       } catch { router.push('/dmopractice') }
     }
@@ -213,21 +214,11 @@ export default function ExamInterface() {
     localStorage.setItem('min_exam_history', JSON.stringify(history))
   }, [isFinished, questions, set, setId])
 
-  // Timer (starts only after consent, ticks once per second)
-  useEffect(() => {
-    if (!hasConsented || loading || isFinished) return
-    const timer = setInterval(() => {
-      setTimeLeft(prev => (prev <= 1 ? 0 : prev - 1))
-    }, 1000)
-    return () => clearInterval(timer)
-  }, [hasConsented, loading, isFinished])
-
-  // Auto-submit cleanly when timer reaches 0
-  useEffect(() => {
-    if (hasConsented && !loading && !isFinished && timeLeft === 0 && questions.length > 0) {
+  const handleTimerExpire = useCallback(() => {
+    if (hasConsented && !loading && !isFinished && questions.length > 0) {
       handleFinishExam(true)
     }
-  }, [hasConsented, loading, isFinished, timeLeft, questions.length, handleFinishExam])
+  }, [hasConsented, loading, isFinished, questions.length, handleFinishExam])
 
   // Security
   const { requestFullscreen } = useExamSecurity({
@@ -643,12 +634,13 @@ export default function ExamInterface() {
           </div>
         </div>
 
-        {/* Timer */}
-        <div data-tour="exam-timer" className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm font-black tabular-nums shrink-0 ${
-          timeLeft < 120 ? 'bg-rose-500/10 border-rose-500 text-rose-600 dark:text-rose-300 animate-pulse' : 'bg-primary/5 dark:bg-white/5 border-primary/15 dark:border-white/15 text-dynamic'
-        }`} title="Remaining Time">
-          <Clock size={13} /> {formatTime(timeLeft)}
-        </div>
+        {/* Timer (isolated component so 1s ticks never re-render the practice body) */}
+        <ExamTimer
+          initialSeconds={initialTimeSeconds}
+          active={hasConsented && !loading && !isFinished}
+          onExpire={handleTimerExpire}
+          iconSize={13}
+        />
 
         <div className="h-5 w-px bg-primary/15 dark:bg-white/15 shrink-0" />
 

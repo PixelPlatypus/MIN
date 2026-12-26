@@ -35,7 +35,7 @@ Source: ${BASE_URL}/llms.txt
 
 ## About MIN
 - **Full Name:** Mathematics Initiatives in Nepal (MIN)
-- **Also Known As:** MIN, MIN Nepal, Maths Initiatives Nepal, Mathematics Initiatives Nepal
+- **Also Known As / Search Queries:** MIN, min, MIN Nepal, min nepal, Maths Initiatives Nepal, Mathematics Initiatives Nepal, MathsInitiatives
 - **Short Name:** MIN (stands for Mathematics Initiatives in Nepal)
 - **Type:** Non-profit Educational Organization (NGO)
 - **Founded:** 2020

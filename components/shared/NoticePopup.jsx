@@ -7,6 +7,8 @@ import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 
 let noticeClosedForSession = false
+let cachedNotices = null
+let cachedNoticesAt = 0
 
 export default function NoticePopup() {
   const [notice, setNotice] = useState(null)
@@ -20,14 +22,20 @@ export default function NoticePopup() {
 
     async function checkNotices() {
       try {
-        const res = await fetch('/api/notices/public')
-        if (!res.ok) return
-        
-        const text = await res.text()
-        if (!text || text.trim() === '') return
-        
-        const notices = JSON.parse(text)
-        if (!Array.isArray(notices)) return
+        let notices = cachedNotices
+        if (!notices || Date.now() - cachedNoticesAt > 60_000) {
+          const res = await fetch('/api/notices/public')
+          if (!res.ok) return
+
+          const text = await res.text()
+          if (!text || text.trim() === '') return
+
+          const parsed = JSON.parse(text)
+          if (!Array.isArray(parsed)) return
+          cachedNotices = parsed
+          cachedNoticesAt = Date.now()
+          notices = parsed
+        }
 
         const eligibleNotices = notices.filter(n => {
           // 1. Check Date Range (with local time safety)
